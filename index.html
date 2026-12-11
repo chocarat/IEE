@@ -41,7 +41,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='0.3.1',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='0.3.2',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE INSPECCIÓN IEE';
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
  tipologia:['Edificación exenta/aislada o pareada en parcela/bloque abierto','Edificación entre medianeras','Edificación en manzana cerrada','Vivienda unifamiliar aislada o pareada','Vivienda unifamiliar adosada o en hilera','Otra'],
@@ -52,6 +52,7 @@ const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Com
  comparte:['No comparte elementos comunes con edificaciones contiguas','Comparte elementos comunes con edificaciones contiguas']};
 const COMUN=['Portal','Vestíbulo','Pasillo / distribuidor','Escalera','Cuarto de contadores','Cuarto de basuras','Cuarto de máquinas de ascensor','Ascensor','Castillete','Cubierta','Azotea','Patio','Patio de luces','Fachada','Medianería','Garaje (zona común)','Sótano','Instalaciones generales','Zonas exteriores'];
 const PRIV=['Vivienda','Local','Trastero','Oficina','Garaje / plaza'];
+const GRP=[['Viviendas','nViv','sViv',/^vivienda/i],['Locales','nLoc','sLoc',/^local/i],['Oficinas','nOfi','sOfi',/^oficina/i],['Trasteros','nTra','sTra',/^trastero/i],['Garajes (plazas)','nGar','sGar',/^garaje/i]];
 const OPT={suelo:['Cerámico','Gres porcelánico','Terrazo','Parquet / tarima','Mármol / piedra','Hidráulico','Hormigón pulido','Microcemento','Vinílico / laminado'],
  carp:['Aluminio','Aluminio con rotura de puente térmico','Madera','PVC','Acero','Mixta'],
  vidrio:['Simple','Doble acristalamiento','Doble con baja emisividad','Laminado / seguridad','Translúcido'],
@@ -68,6 +69,9 @@ const identStr=it=>[it.planta?'Planta '+it.planta:'',it.numero?'Nº '+it.numero:
 const catN=c=>c==='comun'?'Zona común':'Elemento privativo';
 const tiposDe=c=>[...(c==='comun'?COMUN:PRIV),...((S.custom||{})[c==='comun'?'comun':'priv']||[])];
 const esAsc=it=>it.cat==='comun'&&/^ascensor/i.test((it.tipo||'').trim());
+function insp(e){const r={otros:{},total:0};GRP.forEach(g=>r[g[1]]=0);
+  (e.items||[]).filter(i=>i.cat!=='comun').forEach(i=>{r.total++;const t=(i.tipo||'').trim();const g=GRP.find(g=>g[3].test(t));if(g)r[g[1]]++;else{const k=t||'Sin tipo';r.otros[k]=(r.otros[k]||0)+1}});return r}
+function inspTxt(e){const r=insp(e);const a=GRP.filter(g=>r[g[1]]).map(g=>g[0]+': '+r[g[1]]);Object.entries(r.otros).forEach(([k,v])=>a.push(k+': '+v));return a.join(' · ')}
 let S,view={name:'home'},T;
 const dbp=new Promise((res,rej)=>{const r=indexedDB.open('iee',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const kvGet=async k=>{const db=await dbp;return new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result)})};
@@ -98,11 +102,11 @@ function vHome(){
   return h}
 const fl=(k,l,x={})=>{const e=x.src||I(),t=x.t||'o',id=x.list?'dl_'+(x.t||'o')+k:'';return `<div><label>${l}</label><input type="${x.type||'text'}" ${x.type==='number'?'step="any" inputmode="decimal"':''} data-t="${t}" data-k="${k}" value="${esc(e[k])}" ${id?`list="${id}"`:''} ${x.ph?`placeholder="${esc(x.ph)}"`:''}>${id?`<datalist id="${id}">${x.list.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</div>`};
 const ta=(k,l)=>`<label>${l}</label><textarea data-t="o" data-k="${k}" style="min-height:70px">${esc(I()[k])}</textarea>`;
-const dist=(l,n,s)=>{const e=I();return `<div class="row"><b style="flex:0 0 96px">${l}</b><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${n}" value="${esc(e[n])}" placeholder="Nº"><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${s}" value="${esc(e[s])}" placeholder="m² medios"></div>`};
+const dist=(g,r)=>{const e=I();return `<div class="row"><b style="flex:0 0 96px">${g[0].replace(' (plazas)','')}</b><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${g[1]}" value="${esc(e[g[1]])}" placeholder="Nº"><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${g[2]}" value="${esc(e[g[2]])}" placeholder="m² medios"><span class="mut" style="flex:0 0 74px;text-align:right">Insp.: <b>${r[g[1]]}</b></span></div>`};
 const btnFile=(txt,extra,fn)=>`<label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px;margin-top:6px">${txt}<input type="file" accept="image/*" ${extra} hidden onchange="${fn}"></label>`;
 function planoUI(){const e=I(),im=e.plano;return `<div style="margin:8px 0"><b>Plano de situación (captura de Catastro, etc.)</b>${im?`<img src="${im.data}" style="max-width:100%;max-height:220px;display:block;margin:6px 0;border-radius:6px"><input type="text" data-t="o" data-k="planoPie" value="${esc(e.planoPie)}" placeholder="Pie de imagen"><button class="red" onclick="delImg('plano')">✕ Quitar</button>`:''}<div>${btnFile('🖼 '+(im?'Cambiar':'Añadir'),'',"setImg('plano',this)")}</div></div>`}
 function fachadasUI(){const e=I();return `<div style="margin:12px 0 0;padding-top:10px;border-top:1px solid #eee"><b>Fotografías (fachadas, etc.)</b>${e.fachadas.map((im,i)=>`<div class="ph"><img src="${im.data}"><div class="f"><input type="text" value="${esc(im.pie)}" placeholder="Pie (p. ej. Fachada principal)" oninput="I().fachadas[${i}].pie=this.value;save()"><button class="red" onclick="delFach(${i})">✕ Quitar</button></div></div>`).join('')}<div>${btnFile('🖼 Añadir fotos','multiple',"addFach(this)")}</div></div>`}
-function vIEE(){const e=I();
+function vIEE(){const e=I(),r=insp(e);
   return `<div class="card"><h3>Identificación</h3>
   ${fl('nombre','Expediente / nombre (para nombrar archivos)')}
   <div class="grid2">${fl('tipoVia','Tipo de vía',{list:L.via})}${fl('numero','Número')}</div>${fl('via','Vía')}
@@ -126,8 +130,8 @@ function vIEE(){const e=I();
   <div class="grid2">${fl('altura','Altura sobre rasante (m)',{type:'number'})}${fl('anio','Año de construcción',{type:'number'})}</div>
   ${fl('anioRef','Fuente del año',{list:['Información catastral','Proyecto / licencia','Estimado','Propiedad']})}
   ${fl('nucleos','Núcleos de comunicación vertical',{list:L.nucleos})}${fl('vivPlanta','Nº medio de viviendas por planta',{type:'number'})}
-  <div class="sub">Distribución (nº y superficie media)</div>
-  ${dist('Viviendas','nViv','sViv')}${dist('Locales','nLoc','sLoc')}${dist('Oficinas','nOfi','sOfi')}${dist('Trasteros','nTra','sTra')}${dist('Garajes (plazas)','nGar','sGar')}</div>
+  <div class="sub">Distribución (nº, superficie media e inspeccionados)</div>
+  ${GRP.map(g=>dist(g,r)).join('')}<p class="mut">«Insp.» se calcula solo a partir de las hojas de inspección de elementos privativos.</p></div>
   <div class="card"><h3>Urbanismo y suelo</h3>
   ${fl('clasif','Tipo de suelo (clasificación)',{list:L.clasif})}${fl('planeamiento','Planeamiento en vigor')}${fl('ordenanza','Ordenanza / zona')}${fl('protegidos','Elementos protegidos',{ph:'No tiene'})}${ta('terreno','Terreno / observaciones del suelo')}</div>
   <div class="card"><h3>Imágenes</h3>${planoUI()}${fachadasUI()}</div>
@@ -137,7 +141,7 @@ function vIEE(){const e=I();
   <button class="sec" onclick="go('home')">Volver</button><button onclick="go('items','${e.id}')">🔍 Inspección (${e.items.length})</button><button onclick="generarWord('${e.id}',this)">📄 Generar Word</button><button class="sec" onclick="exportarIEE()">📤 Exportar IEE</button><button class="red" onclick="delIEE()">Borrar IEE</button>`}
 function vItems(){const e=I(),its=[...e.items].reverse();
   const nc=e.items.filter(i=>i.cat==='comun').length,np=e.items.length-nc;
-  return `<div class="card"><b>${esc(e.nombre)}</b><div class="mut">${esc(dirLarga(e))}</div><div class="mut">${nc} zonas comunes · ${np} elementos privativos</div></div>
+  return `<div class="card"><b>${esc(e.nombre)}</b><div class="mut">${esc(dirLarga(e))}</div><div class="mut">${nc} zonas comunes · ${np} elementos privativos</div>${np?`<div class="mut">Privativos inspeccionados: <b>${esc(inspTxt(e))}</b></div>`:''}</div>
   <button class="big" onclick="nuevoItem('comun')">+ Zona común</button><button class="big" onclick="nuevoItem('priv')">+ Elemento privativo</button><div style="height:10px"></div>
   ${its.map(it=>`<div class="card" style="border-left:6px solid ${it.cat==='comun'?'#c2611f':'#888'}"><b>${esc(it.tipo||'(sin tipo)')}</b>${identStr(it)?' · '+esc(identStr(it)):''}<div class="mut">${fmtF(it.fecha)} · ${catN(it.cat)} · 📷 ${it.fotos.length}</div>
   <button onclick="go('item','${e.id}','${it.id}')">Abrir</button><button class="sec" onclick="dupItem('${it.id}')">⧉ Duplicar</button><button class="red" onclick="delItem('${it.id}')">✕</button></div>`).join('')}
@@ -322,9 +326,16 @@ async function generar0(e,dirOk){
   kv('IDENTIFICACIÓN DEL EDIFICIO',[['Referencia catastral',e.refCat],['Dirección',dirLarga(e)],['Objeto del informe',e.unico],['Elementos comunes',e.comparte]]);
   kv('TITULAR / ENCARGANTE',[['Régimen de propiedad',e.regimen],['Titular',e.titular],['CIF/NIF',e.nif],['Dirección',[e.tdir,[e.tcp,e.tpob].filter(Boolean).join(' '),e.tprov?'('+e.tprov+')':''].filter(Boolean).join(' - ')],['Teléfonos',[e.ttel,e.tmovil].filter(Boolean).join(' · ')],['Email',e.temail],['Representante',[e.repres,e.repCond?'('+e.repCond+')':'',e.repNif?'NIF '+e.repNif:''].filter(Boolean).join(' ')]]);
   kv('DATOS DEL EDIFICIO',[['Tipología',e.tipologia],['Uso característico',e.usos],['Usos secundarios',e.usosSec],['Año de construcción',[e.anio,e.anioRef?'('+e.anioRef+')':''].filter(Boolean).join(' ')],['Plantas sobre rasante',num(e.plantasSobre)],['Plantas bajo rasante',num(e.sotanos)],['Superficie de parcela',num(e.supParcela,'m²')],['Superficie construida',num(e.supConstruida,'m²')],['Altura sobre rasante',num(e.altura,'m')],['Comunicación vertical',e.nucleos],['Viviendas por planta (media)',num(e.vivPlanta)]]);
-  const dr=[['Viviendas','nViv','sViv'],['Locales','nLoc','sLoc'],['Oficinas','nOfi','sOfi'],['Trasteros','nTra','sTra'],['Garajes (plazas)','nGar','sGar']].filter(r=>String(e[r[1]]||'').trim()!=='');
-  if(dr.length){kids.push(title('DISTRIBUCIÓN DEL EDIFICIO'));const a=4000,b=2536,c=W-a-b;
-    kids.push(table([row([cell(pp('Uso',{b:true,c:fc,after:0}),a,{fill}),cell(pp('Nº',{b:true,c:fc,al:AL.CENTER,after:0}),b,{fill}),cell(pp('Superficie media (m²)',{b:true,c:fc,al:AL.CENTER,after:0}),c,{fill})]),...dr.map(r=>row([cell(pp(r[0],{after:0}),a),cell(pp(num(e[r[1]]),{al:AL.CENTER,after:0}),b),cell(pp(num(e[r[2]]),{al:AL.CENTER,after:0}),c)]))],[a,b,c]))}
+  const R=insp(e),nIt=(e.items||[]).length>0;
+  const dr=GRP.filter(g=>String(e[g[1]]||'').trim()!==''||R[g[1]]>0);
+  const otros=Object.entries(R.otros);
+  if(dr.length||otros.length){kids.push(title('DISTRIBUCIÓN DEL EDIFICIO'));
+    const a=3100,b=1300,c=2400,dd=W-a-b-c,hd=t=>pp(t,{b:true,c:fc,al:AL.CENTER,after:0});
+    const hdr=[row([cell(pp('Uso',{b:true,c:fc,after:0}),a,{fill}),cell(hd('Nº'),b,{fill}),cell(hd('Superficie media (m²)'),c,{fill})].concat(nIt?[cell(hd('Inspeccionados'),dd,{fill})]:[]))];
+    const ce=t=>pp(t,{al:AL.CENTER,after:0});
+    const body=dr.map(g=>row([cell(pp(g[0],{after:0}),a),cell(ce(num(e[g[1]])),b),cell(ce(num(e[g[2]])),c)].concat(nIt?[cell(ce(R[g[1]]?String(R[g[1]]):'0'),dd)]:[])))
+      .concat(otros.map(([k,v])=>row([cell(pp(k,{after:0}),a),cell(ce(''),b),cell(ce(''),c),cell(ce(String(v)),dd)])));
+    kids.push(table(hdr.concat(body),nIt?[a,b,c,dd]:[a,b,c+dd]))}
   kv('DATOS URBANÍSTICOS',[['Tipo de suelo',e.clasif],['Planeamiento en vigor',e.planeamiento],['Ordenanza / zona',e.ordenanza],['Elementos protegidos',e.protegidos],['Terreno',e.terreno,true]]);
   kv('TÉCNICO COMPETENTE',[['Técnico',tc.nombre],['CIF/NIF',tc.nif],['Titulación',tc.titulacion],['Colegio oficial',[tc.colegio,tc.colegiado?'Nº '+tc.colegiado:''].filter(Boolean).join(' · ')],['Dirección',[tc.dir,[tc.cp,tc.pob].filter(Boolean).join(' '),tc.prov?'('+tc.prov+')':''].filter(Boolean).join(' - ')],['Teléfonos',[tc.tel,tc.movil].filter(Boolean).join(' · ')],['Email',tc.email]]);
   const altoPx=Math.round((+F.alto||9.5)*37.8);
@@ -345,11 +356,10 @@ async function generar0(e,dirOk){
   if(items.length){
     kids.push(title('REGISTRO DE LA INSPECCIÓN',true));
     const fechas=[...new Set(items.map(i=>i.fecha).filter(Boolean))].sort();
-    const cnt={};items.filter(i=>i.cat!=='comun').forEach(i=>{const t=i.tipo||'Otros';cnt[t]=(cnt[t]||0)+1});
     const nCom=items.filter(i=>i.cat==='comun').length;
-    const res=[['Fecha/s de visita',fechas.map(fmtF).join(', ')],['Zonas comunes inspeccionadas',nCom?String(nCom):''],['Elementos privativos inspeccionados',Object.entries(cnt).map(([k,v])=>k+': '+v).join(' · ')]].filter(p=>p[1]);
+    const res=[['Fecha/s de visita',fechas.map(fmtF).join(', ')],['Zonas comunes inspeccionadas',nCom?String(nCom):''],['Elementos privativos inspeccionados',R.total?R.total+' ('+inspTxt(e)+')':'']].filter(p=>p[1]);
     if(res.length)kids.push(kvRows(res));
-    const varios=(pred,flag,otros)=>pred?(flag?pred+' (predominante)'+(otros?'. Otros: '+otros:'. Varios tipos'):pred):(flag?'Varios tipos'+(otros?': '+otros:''):'');
+    const varios=(pred,flag,otr)=>pred?(flag?pred+' (predominante)'+(otr?'. Otros: '+otr:'. Varios tipos'):pred):(flag?'Varios tipos'+(otr?': '+otr:''):'');
     [['ZONAS COMUNES',false],['ELEMENTOS PRIVATIVOS',true]].forEach(([lab,priv])=>{
       const list=items.filter(i=>(i.cat!=='comun')===priv).map((i,k)=>[i,k]).sort((a,b)=>(a[0].fecha||'').localeCompare(b[0].fecha||'')||a[1]-b[1]).map(x=>x[0]);
       if(!list.length)return;
