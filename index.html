@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IEE</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#c2611f">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f2f4f7;color:#222}
+header.top{background:#c2611f;color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header.top h1{font-size:18px;margin:0;flex:1}
+main{padding:12px;max-width:760px;margin:auto;padding-bottom:90px}
+.card{background:#fff;border-radius:10px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+label{display:block;font-size:13px;color:#555;margin:10px 0 3px}
+input[type=text],input[type=date],input[type=number],textarea,select{width:100%;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:8px;background:#fff}
+input[type=color]{width:70px;height:44px;padding:2px;border:1px solid #bbb;border-radius:8px;background:#fff}
+textarea{min-height:110px}
+button{font-size:16px;padding:11px 14px;border:0;border-radius:8px;background:#c2611f;color:#fff;margin:4px 4px 4px 0}
+button.sec{background:#e3e8ef;color:#c2611f}button.red{background:#b3261e}button.big{width:100%;padding:15px;font-size:18px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>button{flex:0 0 auto}
+.chk{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #eee}.chk input{width:22px;height:22px}
+.chk small{color:#777}
+.ph{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #eee}.ph img{width:96px;border-radius:6px}
+.ph .f{flex:1}h3{margin:6px 0}.mut{color:#666;font-size:14px}
+.lg{display:inline-block;text-align:center;margin:4px 8px 4px 0}.lg img{max-height:50px;max-width:140px;display:block;border:1px solid #ddd;padding:3px}
+.ann{position:fixed;inset:0;background:#111;z-index:50;display:flex;flex-direction:column}
+.ann .tb{display:flex;flex-wrap:wrap;gap:4px;padding:6px;background:#222;align-items:center}
+.ann .tb button{margin:0;padding:9px 11px;font-size:15px}.ann .tb button.on{outline:3px solid #fff}
+.ann .cv{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px}
+.ann canvas{max-width:100%;max-height:100%;touch-action:none;background:#000}
+.ann .sw{width:34px;height:34px;padding:0;border-radius:50%;border:2px solid #fff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sub{color:#c2611f;font-weight:600;margin:14px 0 2px;border-bottom:1px solid #eee}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;box-shadow:0 -2px 6px #0003}
+</style></head><body>
+<header class="top"><h1 id="tt">IEE</h1><button class="sec" onclick="go('home')">Inicio</button><button class="sec" onclick="go('ajustes')">⚙</button></header>
+<main id="app"></main>
+<script src="https://unpkg.com/docx@9/dist/index.iife.js"></script>
+<script src="https://unpkg.com/docx@9/dist/index.iife.js"></script>
+<script>
+const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','Georgia','Segoe UI'];
+const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
+let DIR=null;
+const hasDir=typeof window.showDirectoryPicker==='function';
+const VERSION='0.1',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde';
+const TITULO='ACTA DE INSPECCIÓN IEE';
+const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
+ tipologia:['Edificación exenta/aislada o pareada en parcela/bloque abierto','Edificación entre medianeras','Edificación en manzana cerrada','Vivienda unifamiliar aislada o pareada','Vivienda unifamiliar adosada o en hilera','Otra'],
+ usos:['Residencial vivienda','Residencial privado con locales comerciales','Administrativo','Comercial','Docente','Sanitario','Industrial','Otros'],
+ clasif:['Urbano consolidado','Urbano no consolidado','Urbanizable','No urbanizable / rústico'],
+ nucleos:['Un solo núcleo de escaleras, sin ascensor','Un solo núcleo de escaleras, con ascensor','Varios núcleos de escaleras, sin ascensor','Varios núcleos de escaleras, con ascensor','Sin núcleo de comunicación vertical'],
+ unico:['Un único edificio','Varios edificios (bloque con varios portales)'],
+ comparte:['No comparte elementos comunes con edificaciones contiguas','Comparte elementos comunes con edificaciones contiguas']};
+const $=s=>document.querySelector(s);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S,view={name:'home'},T;
+const dbp=new Promise((res,rej)=>{const r=indexedDB.open('iee',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const kvGet=async k=>{const db=await dbp;return new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result)})};
+const kvSet=async(k,v)=>{const db=await dbp;return new Promise(r=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r()})};
+const save=()=>{clearTimeout(T);T=setTimeout(async()=>{await kvSet('state',S);autoCopia()},300)};
+const I=()=>S.iees.find(x=>x.id===view.id);
+const target=t=>t==='s'?S.studio:t==='t'?S.studio.tec:t==='f'?S.fmt:I();
+function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};S.studio.tec=S.studio.tec||{};S.iees=S.iees||[];S.iees.forEach(e=>{e.logos=e.logos||[];e.visitas=e.visitas||[]})}
+function go(name,id){view={name,id};render();scrollTo(0,0)}
+function render(){
+  $('#app').innerHTML=({home:vHome,iee:vIEE,ajustes:vAjustes,acerca:vAcerca})[view.name]();
+  $('#tt').textContent=({home:'IEE',iee:'Datos del edificio',ajustes:'Ajustes',acerca:'Acerca de'})[view.name];
+  document.querySelectorAll('[data-k]').forEach(el=>{const h=()=>{const o=target(el.dataset.t);o[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;save()};el.oninput=h;el.onchange=h});
+}
+const dirCorta=e=>[[e.tipoVia,e.via].filter(Boolean).join(' '),e.numero].filter(Boolean).join(', ');
+const dirLarga=e=>{const a=dirCorta(e)+(e.piso?' ('+e.piso+')':'');const b=[e.cp,e.poblacion].filter(Boolean).join(' ')+(e.provincia?' ('+e.provincia+')':'');return [a,b].filter(Boolean).join(' - ')};
+function vHome(){
+  let h='<button class="big" onclick="nuevoIEE()">+ IEE</button><label style="display:block;text-align:center;background:#e3e8ef;color:#c2611f;padding:13px;border-radius:8px;margin:4px 0">📥 Importar IEE desde archivo<input type="file" accept=".json,application/json" multiple hidden onchange="importarIEE(this)"></label><div style="height:12px"></div>';
+  if(!S.iees.length)h+='<p class="mut">Crea tu primer IEE y revisa antes los Ajustes (⚙): estudio, técnico, logo y formato.</p>';
+  S.iees.forEach(e=>{
+    h+=`<div class="card" style="border-left:8px solid ${e.color||'#d9d9d9'}"><h3>${esc(e.nombre)||'(sin nombre)'}</h3><div class="mut">${esc(dirLarga(e))}</div><div class="mut">${esc(e.titular)}</div>
+    <button onclick="go('iee','${e.id}')">Datos del edificio</button><button class="sec" onclick="generarFicha('${e.id}',this)">📄 Word de la ficha</button></div>`});
+  return h}
+const fl=(k,l,x={})=>{const e=I(),id=x.list?'dl_'+k:'';return `<div><label>${l}</label><input type="${x.type||'text'}" ${x.type==='number'?'step="any" inputmode="decimal"':''} data-t="o" data-k="${k}" value="${esc(e[k])}" ${id?`list="${id}"`:''} ${x.ph?`placeholder="${esc(x.ph)}"`:''}>${id?`<datalist id="${id}">${x.list.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</div>`};
+const ta=(k,l)=>`<label>${l}</label><textarea data-t="o" data-k="${k}" style="min-height:70px">${esc(I()[k])}</textarea>`;
+const dist=(l,n,s)=>{const e=I();return `<div class="row"><b style="flex:0 0 96px">${l}</b><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${n}" value="${esc(e[n])}" placeholder="Nº"><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${s}" value="${esc(e[s])}" placeholder="m² medios"></div>`};
+function imgUI(k,l){const e=I(),im=e[k];return `<div style="margin:8px 0;padding-top:8px;border-top:1px solid #eee"><b>${l}</b>${im?`<img src="${im.data}" style="max-width:100%;max-height:220px;display:block;margin:6px 0;border-radius:6px"><input type="text" data-t="o" data-k="${k}Pie" value="${esc(e[k+'Pie'])}" placeholder="Pie de imagen"><button class="red" onclick="delImg('${k}')">✕ Quitar</button>`:''}<div><label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px;margin-top:6px">🖼 ${im?'Cambiar':'Añadir'}<input type="file" accept="image/*" hidden onchange="setImg('${k}',this)"></label></div></div>`}
+function vIEE(){const e=I();
+  return `<div class="card"><h3>Identificación</h3>
+  ${fl('nombre','Nombre / expediente (para nombrar archivos)')}
+  <div class="grid2">${fl('tipoVia','Tipo de vía',{list:L.via})}${fl('numero','Número')}</div>${fl('via','Vía')}
+  <div class="grid2">${fl('piso','Piso / letra')}${fl('cp','Código postal')}</div>
+  <div class="grid2">${fl('poblacion','Población')}${fl('provincia','Provincia')}</div>
+  ${fl('refCat','Referencia catastral')}
+  ${fl('unico','El edificio objeto del informe es',{list:L.unico})}${fl('comparte','Elementos comunes',{list:L.comparte})}</div>
+  <div class="card"><h3>Titular / encargante</h3>
+  ${fl('regimen','Régimen jurídico de la propiedad',{list:L.regimen})}${fl('titular','Titular')}
+  <div class="grid2">${fl('nif','CIF/NIF')}${fl('tdir','Dirección')}</div>
+  <div class="grid2">${fl('tcp','Código postal')}${fl('tpob','Población')}</div>
+  <div class="grid2">${fl('tprov','Provincia')}${fl('temail','Email')}</div>
+  <div class="grid2">${fl('ttel','Teléfono fijo')}${fl('tmovil','Teléfono móvil')}</div>
+  <div class="sub">Representante</div>${fl('repres','Nombre')}
+  <div class="grid2">${fl('repCond','En condición de',{ph:'Presidente…'})}${fl('repNif','CIF/NIF')}</div></div>
+  <div class="card"><h3>Datos del edificio</h3>
+  ${fl('tipologia','Tipología / implantación en parcela',{list:L.tipologia})}
+  ${fl('usos','Uso característico',{list:L.usos})}${fl('usosSec','Usos secundarios',{ph:'Local comercial, oficinas…'})}
+  <div class="grid2">${fl('plantasSobre','Plantas sobre rasante',{type:'number'})}${fl('sotanos','Plantas bajo rasante / sótanos',{type:'number'})}</div>
+  <div class="grid2">${fl('supParcela','Superficie parcela (m²)',{type:'number'})}${fl('supConstruida','Superficie construida (m²)',{type:'number'})}</div>
+  <div class="grid2">${fl('altura','Altura sobre rasante (m)',{type:'number'})}${fl('anio','Año de construcción',{type:'number'})}</div>
+  ${fl('anioRef','Fuente del año',{list:['Información catastral','Proyecto / licencia','Estimado','Propiedad']})}
+  ${fl('nucleos','Núcleos de comunicación vertical',{list:L.nucleos})}${fl('vivPlanta','Nº medio de viviendas por planta',{type:'number'})}
+  <div class="sub">Distribución (nº y superficie media)</div>
+  ${dist('Viviendas','nViv','sViv')}${dist('Locales','nLoc','sLoc')}${dist('Oficinas','nOfi','sOfi')}${dist('Trasteros','nTra','sTra')}${dist('Garajes (plazas)','nGar','sGar')}</div>
+  <div class="card"><h3>Urbanismo y suelo</h3>
+  ${fl('clasif','Tipo de suelo (clasificación)',{list:L.clasif})}${fl('planeamiento','Planeamiento en vigor')}${fl('ordenanza','Ordenanza / zona')}${fl('protegidos','Elementos protegidos',{ph:'No tiene'})}${ta('terreno','Terreno / observaciones del suelo')}</div>
+  <div class="card"><h3>Imágenes</h3>${imgUI('plano','Plano de situación (captura de Catastro, etc.)')}${imgUI('fachada','Foto de fachada')}</div>
+  <div class="card"><h3>Documento Word</h3><label>Color de sombreado de las tablas y títulos</label><input type="color" data-t="o" data-k="color" value="${e.color||'#d9d9d9'}">
+  <h3 style="margin-top:14px">Logos de este IEE (cabecera, derecha)</h3>${e.logos.map((l,i)=>`<div class="lg"><img src="${l.data}"><button class="red" onclick="delLogo(${i})">✕</button></div>`).join('')}
+  <label>Añadir logos</label><input type="file" accept="image/*" multiple onchange="addLogos(this)"><p class="mut">El logo del estudio (izquierda) se configura en Ajustes.</p></div>
+  <button class="sec" onclick="go('home')">Volver</button><button onclick="generarFicha('${e.id}',this)">📄 Word de la ficha</button><button onclick="exportarIEE()">📤 Exportar IEE</button><button class="red" onclick="delIEE()">Borrar IEE</button>`}
+function vAjustes(){const s=S.studio,t=s.tec,f=S.fmt;
+  const ft=(k,l,ph)=>`<label>${l}</label><input type="text" data-t="t" data-k="${k}" value="${esc(t[k])}" ${ph?`placeholder="${esc(ph)}"`:''}>`;
+  return `<div class="card"><h3>Estudio</h3><label>Nombre (pie de página)</label><input type="text" data-t="s" data-k="nombre" value="${esc(s.nombre)}">
+  <label>Líneas de contacto (dirección, teléfono, email…; van en el pie)</label><textarea data-t="s" data-k="lineas">${esc(s.lineas)}</textarea>
+  <label>Firmante (cargo y nombre)</label><input type="text" data-t="s" data-k="firmante" value="${esc(s.firmante)}" placeholder="El Arquitecto, Nombre Apellidos">
+  <label>Logo del estudio (cabecera, izquierda)</label>${s.logo?`<img src="${s.logo}" style="max-height:60px;display:block;margin:6px 0">`:''}<input type="file" accept="image/*" onchange="setLogo(this)"></div>
+  <div class="card"><h3>Técnico competente</h3>${ft('nombre','Técnico')}${ft('nif','CIF/NIF')}${ft('titulacion','Titulación','Arquitecto')}${ft('colegio','Colegio oficial')}${ft('colegiado','Nº de colegiado')}${ft('dir','Dirección')}
+  <div class="grid2"><div>${ft('cp','Código postal')}</div><div>${ft('pob','Población')}</div></div>${ft('prov','Provincia')}
+  <div class="grid2"><div>${ft('tel','Teléfono fijo')}</div><div>${ft('movil','Teléfono móvil')}</div></div>${ft('email','Email')}</div>
+  <div class="card"><h3>Formato del Word</h3>
+  <label>Tipo de letra</label><select data-t="f" data-k="font">${FONTS.map(x=>`<option ${x===f.font?'selected':''}>${x}</option>`).join('')}</select>
+  <label>Tamaño del texto (pt)</label><select data-t="f" data-k="size">${[9,9.5,10,10.5,11,12].map(x=>`<option ${String(x)===String(f.size)?'selected':''}>${x}</option>`).join('')}</select>
+  <label>Fotos por fila</label><select data-t="f" data-k="porFila">${[1,2].map(x=>`<option ${String(x)===String(f.porFila)?'selected':''}>${x}</option>`).join('')}</select>
+  <label>Alto máximo de cada foto (cm)</label><input type="number" step="0.5" min="4" max="22" data-t="f" data-k="alto" value="${esc(f.alto)}"></div>
+  <div class="card"><h3>Carpeta de guardado</h3>${hasDir?`<p class="mut">${DIR?'Carpeta actual: <b>'+esc(DIR.name)+'</b>. Los Word se guardan aquí automáticamente.':'Sin carpeta elegida: los Word se descargan.'}</p>
+  <button onclick="elegirCarpeta()">📁 ${DIR?'Cambiar carpeta':'Elegir o crear carpeta'}</button>${DIR?'<button class="sec" onclick="quitarCarpeta()">Quitar</button>':''}
+  <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="subcarpeta" ${f.subcarpeta?'checked':''}>Crear una subcarpeta por IEE (nombre del expediente)</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se descargan.</p>'}</div>
+  <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «iee-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso. Última: '+esc(localStorage.getItem('iee_ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
+  <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
+function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>IEE · Toma de datos</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
+  <div class="card"><h3>Información</h3><p>Aplicación web para la toma de datos in situ del Informe de Evaluación del Edificio y para generar un documento Word con los datos del edificio y de la inspección.</p>
+  <p class="mut">Los datos se guardan únicamente en este dispositivo (navegador). No se envían a ningún servidor. Haz copias con Exportar JSON en Ajustes.</p></div>
+  <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT.</p><h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word. Los logos que añada cada usuario son propiedad de sus titulares.</p></div>
+  <button class="sec" onclick="go('ajustes')">Volver</button>`}
+function nuevoIEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],visitas:[],unico:L.unico[0],comparte:L.comparte[0]};S.iees.push(e);save();go('iee',e.id)}
+function delIEE(){if(confirm('¿Borrar este IEE y todos sus datos?')){S.iees=S.iees.filter(o=>o.id!==view.id);save();go('home')}}
+async function reduce(file,max,type){const b=await createImageBitmap(file);const k=Math.min(1,max/Math.max(b.width,b.height));const w=Math.round(b.width*k),h=Math.round(b.height*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,0,0,w,h);return{data:c.toDataURL(type,.85),w,h}}
+async function setImg(k,inp){const f=inp.files[0];if(!f)return;try{const r=await reduce(f,1800,'image/jpeg');I()[k]=r;save();render()}catch(e){alert('Error con la imagen: '+e.message)}inp.value=''}
+function delImg(k){delete I()[k];save();render()}
+async function setLogo(inp){const f=inp.files[0];if(!f)return;const r=await reduce(f,500,'image/png');S.studio.logo=r.data;S.studio.lw=r.w;S.studio.lh=r.h;save();render()}
+async function addLogos(inp){try{for(const f of inp.files){const r=await reduce(f,500,'image/png');I().logos.push(r)}}catch(e){alert('Error con el logo: '+e.message)}inp.value='';save();render()}
+function delLogo(i){I().logos.splice(i,1);save();render()}
+function exportarIEE(){const o=I();dl(new Blob([JSON.stringify({tipo:'iee',version:1,iee:o})],{type:'application/json'}),'iee-'+(o.nombre||'sin-nombre').replace(/[^\w.-]+/g,'_')+'.json')}
+async function importarIEE(inp){let n=0,u=0;try{for(const f of inp.files){const d=JSON.parse(await f.text());const lista=d.tipo==='iee'?[d.iee]:(d.tipo==='iees'?d.iees:null);
+  if(!lista){alert('«'+f.name+'» no es un archivo de IEE. Para copias de seguridad usa Ajustes › Importar.');continue}
+  for(const ob of lista){const ex=S.iees.find(x=>x.id===ob.id);
+    if(ex){if(!confirm('El IEE «'+(ex.nombre||dirCorta(ex))+'» ya existe. ¿Actualizar sus datos con los del archivo? (Las visitas no se tocan)'))continue;
+      const vis=ex.visitas;Object.assign(ex,ob,{visitas:vis});u++}
+    else{S.iees.push(ob);n++}}}}
+  catch(e){alert('Archivo no válido: '+e.message)}
+  inp.value='';norm();save();render();if(n||u)alert('IEE añadidos: '+n+' · actualizados: '+u)}
+async function elegirCarpeta(){
+  if(!hasDir){alert('Este navegador no permite elegir una carpeta.');return}
+  try{const h=await window.showDirectoryPicker({mode:'readwrite',id:'iee',startIn:'documents'});DIR=h;await kvSet('dir',h);render()}
+  catch(e){if(e.name!=='AbortError')alert('No se pudo elegir la carpeta: '+(e.message||e))}}
+async function quitarCarpeta(){if(confirm('¿Dejar de guardar en carpeta? Los Word se descargarán.')){DIR=null;await kvSet('dir',null);render()}}
+async function permisoDir(){if(!DIR)return false;try{const o={mode:'readwrite'};if(await DIR.queryPermission(o)==='granted')return true;return (await DIR.requestPermission(o))==='granted'}catch(e){return false}}
+async function guardarEnCarpeta(blob,name,e){
+  let d=DIR;const sub=S.fmt.subcarpeta&&(e.nombre||'').trim();
+  if(sub)d=await DIR.getDirectoryHandle(e.nombre.trim().replace(/[\\/:*?"<>|]+/g,'_'),{create:true});
+  const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();
+  return DIR.name+(sub?'/'+d.name:'')+'/'+name}
+function dl(blob,name){const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}
+async function copiaEnCarpeta(nombre){
+  if(!DIR)return null;
+  const fh=await DIR.getFileHandle(nombre,{create:true});const w=await fh.createWritable();
+  await w.write(new Blob([JSON.stringify(S)],{type:'application/json'}));await w.close();
+  localStorage.setItem('iee_ultimaCopia',new Date().toLocaleString('es-ES'));return DIR.name+'/'+nombre}
+async function autoCopia(forzar){
+  if(!DIR)return;
+  const ult=+localStorage.getItem('iee_ultimaCopiaMs')||0;
+  if(!forzar&&Date.now()-ult<600000)return;
+  try{if(await DIR.queryPermission({mode:'readwrite'})!=='granted')return;
+    await copiaEnCarpeta('iee-autocopia.json');localStorage.setItem('iee_ultimaCopiaMs',Date.now())}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)autoCopia()});
+async function exportar(){
+  const n='iee-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  if(DIR&&await permisoDir()){try{const r=await copiaEnCarpeta(n);alert('✔ Copia guardada en: '+r);return}catch(e){alert('No se pudo guardar en la carpeta ('+(e.message||e)+'). Se descargará.')}}
+  dl(new Blob([JSON.stringify(S)],{type:'application/json'}),n)}
+async function importar(inp){const f=inp.files[0];if(f){const t=await f.text();if(/^\s*\{\s*"tipo"\s*:\s*"iees?"/.test(t)){alert('Este archivo es de un IEE. Impórtalo desde Inicio › Importar IEE.');inp.value='';return}
+  if(confirm('Esto reemplaza los datos actuales. ¿Continuar?')){S=JSON.parse(t);norm();await kvSet('state',S);go('home')}}}
+const b64=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
+const fmtL=f=>f?new Date(f+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
+function loadScript(u){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar '+u));document.head.appendChild(s)})}
+async function loadDocx(){for(const u of ['https://unpkg.com/docx@9/dist/index.iife.js','https://cdn.jsdelivr.net/npm/docx@9/dist/index.iife.js']){try{await loadScript(u);if(typeof docx!=='undefined')return}catch(_){}}throw new Error('No se pudo cargar la librería docx (¿sin conexión?)')}
+async function generarFicha(id,btn){const t=btn.textContent;btn.textContent='Generando…';
+  const e=S.iees.find(x=>x.id===id);
+  try{if(typeof docx==='undefined')await loadDocx();const dirOk=DIR?await permisoDir():false;await generar0(e,dirOk)}catch(err){alert('Error al generar: '+(err&&err.message||err)+'\n'+((err&&err.stack)||'').slice(0,300))}
+  btn.textContent=t}
+async function generar0(e,dirOk){
+  const st=S.studio,tc=st.tec||{},F=S.fmt,d=docx,W=9072,font=F.font,sz=Math.round(F.size*2),AL=d.AlignmentType;
+  const fill=(e.color||'#d9d9d9').replace('#','').toUpperCase();
+  const lum=parseInt(fill.slice(0,2),16)*.299+parseInt(fill.slice(2,4),16)*.587+parseInt(fill.slice(4,6),16)*.114;
+  const fc=lum<140?'FFFFFF':'000000';
+  const bd={style:d.BorderStyle.SINGLE,size:4,color:'8C8C8C'},borders={top:bd,bottom:bd,left:bd,right:bd,insideHorizontal:bd,insideVertical:bd};
+  const nb={style:d.BorderStyle.NONE,size:0,color:'FFFFFF'},noB={top:nb,bottom:nb,left:nb,right:nb,insideHorizontal:nb,insideVertical:nb};
+  const tx=(t,x={})=>new d.TextRun({text:t,bold:x.b,size:x.s||sz,color:x.c,font});
+  const pp=(t,x={})=>String(t||'').split('\n').map(l=>new d.Paragraph({spacing:{after:x.after==null?60:x.after},alignment:x.al,children:[tx(l,x)]}));
+  const cell=(kids,w,x={})=>new d.TableCell({width:{size:w,type:d.WidthType.DXA},columnSpan:x.span,shading:x.fill?{type:d.ShadingType.CLEAR,fill:x.fill,color:'auto'}:undefined,margins:{top:60,bottom:60,left:110,right:110},verticalAlign:x.va,children:kids});
+  const row=cs=>new d.TableRow({cantSplit:true,children:cs});
+  const table=(rows,cols,b)=>new d.Table({width:{size:W,type:d.WidthType.DXA},columnWidths:cols,borders:b||borders,rows});
+  const title=(t,brk)=>new d.Paragraph({pageBreakBefore:!!brk,keepNext:true,spacing:{before:240,after:100},shading:{type:d.ShadingType.CLEAR,fill,color:'auto'},children:[tx(' '+t,{b:true,s:sz+2,c:fc})]});
+  const kids=[];const c1=2700;
+  const kv=(titulo,pairs)=>{const ps=pairs.filter(p=>p[1]!==undefined&&p[1]!==null&&String(p[1]).trim()!=='');if(!ps.length)return;
+    kids.push(title(titulo));kids.push(table(ps.map(([k,v])=>row([cell(pp(k,{b:true,c:fc,after:0}),c1,{fill}),cell(pp(v,{after:0}),W-c1)])),[c1,W-c1]))};
+  const num=(v,u)=>String(v||'').trim()===''?'':String(v).replace('.',',')+(u?' '+u:'');
+  const cab=[['EDIFICIO',dirLarga(e)],['REF. CATASTRAL',e.refCat],['TITULAR / ENCARGANTE',[e.titular,e.nif?'CIF/NIF: '+e.nif:''].filter(Boolean).join(' · ')]].filter(p=>p[1]);
+  if(cab.length)kids.push(table(cab.map(([k,v])=>row([cell(pp(k,{b:true,c:fc,after:0}),c1,{fill}),cell(pp(v,{b:true,after:0}),W-c1)])),[c1,W-c1]));
+  kv('IDENTIFICACIÓN DEL EDIFICIO',[['Referencia catastral',e.refCat],['Dirección',dirLarga(e)],['Objeto del informe',e.unico],['Elementos comunes',e.comparte]]);
+  kv('TITULAR / ENCARGANTE',[['Régimen de propiedad',e.regimen],['Titular',e.titular],['CIF/NIF',e.nif],['Dirección',[e.tdir,[e.tcp,e.tpob].filter(Boolean).join(' '),e.tprov?'('+e.tprov+')':''].filter(Boolean).join(' - ')],['Teléfonos',[e.ttel,e.tmovil].filter(Boolean).join(' · ')],['Email',e.temail],['Representante',[e.repres,e.repCond?'('+e.repCond+')':'',e.repNif?'NIF '+e.repNif:''].filter(Boolean).join(' ')]]);
+  kv('DATOS DEL EDIFICIO',[['Tipología',e.tipologia],['Uso característico',e.usos],['Usos secundarios',e.usosSec],['Año de construcción',[e.anio,e.anioRef?'('+e.anioRef+')':''].filter(Boolean).join(' ')],['Plantas sobre rasante',num(e.plantasSobre)],['Plantas bajo rasante',num(e.sotanos)],['Superficie de parcela',num(e.supParcela,'m²')],['Superficie construida',num(e.supConstruida,'m²')],['Altura sobre rasante',num(e.altura,'m')],['Comunicación vertical',e.nucleos],['Viviendas por planta (media)',num(e.vivPlanta)]]);
+  const dr=[['Viviendas','nViv','sViv'],['Locales','nLoc','sLoc'],['Oficinas','nOfi','sOfi'],['Trasteros','nTra','sTra'],['Garajes (plazas)','nGar','sGar']].filter(r=>String(e[r[1]]||'').trim()!=='');
+  if(dr.length){kids.push(title('DISTRIBUCIÓN DEL EDIFICIO'));const a=4000,b=2536,c=W-a-b;
+    kids.push(table([row([cell(pp('Uso',{b:true,c:fc,after:0}),a,{fill}),cell(pp('Nº',{b:true,c:fc,al:AL.CENTER,after:0}),b,{fill}),cell(pp('Superficie media (m²)',{b:true,c:fc,al:AL.CENTER,after:0}),c,{fill})]),...dr.map(r=>row([cell(pp(r[0],{after:0}),a),cell(pp(num(e[r[1]]),{al:AL.CENTER,after:0}),b),cell(pp(num(e[r[2]]),{al:AL.CENTER,after:0}),c)]))],[a,b,c]))}
+  kv('DATOS URBANÍSTICOS',[['Tipo de suelo',e.clasif],['Planeamiento en vigor',e.planeamiento],['Ordenanza / zona',e.ordenanza],['Elementos protegidos',e.protegidos],['Terreno',e.terreno]]);
+  kv('TÉCNICO COMPETENTE',[['Técnico',tc.nombre],['CIF/NIF',tc.nif],['Titulación',tc.titulacion],['Colegio oficial',[tc.colegio,tc.colegiado?'Nº '+tc.colegiado:''].filter(Boolean).join(' · ')],['Dirección',[tc.dir,[tc.cp,tc.pob].filter(Boolean).join(' '),tc.prov?'('+tc.prov+')':''].filter(Boolean).join(' - ')],['Teléfonos',[tc.tel,tc.movil].filter(Boolean).join(' · ')],['Email',tc.email]]);
+  const maxW=Math.floor(W/15)-12,maxH=Math.round((+F.alto||9.5)*37.8*1.3);
+  const imgP=(im,pie)=>{let w=maxW,h=w*im.h/im.w;if(h>maxH){h=maxH;w=h*im.w/im.h}
+    return [new d.Paragraph({alignment:AL.CENTER,spacing:{before:80,after:40},children:[new d.ImageRun({data:b64(im.data),type:'jpg',transformation:{width:Math.round(w),height:Math.round(h)}})]}),...(pie?pp(pie,{s:sz-2,al:AL.CENTER}):[])]};
+  if(e.plano||e.fachada){kids.push(title('PLANO DE SITUACIÓN Y FOTOGRAFÍAS',true));
+    if(e.plano)kids.push(...imgP(e.plano,e.planoPie||'Plano de situación'));
+    if(e.fachada)kids.push(...imgP(e.fachada,e.fachadaPie||'Fachada'))}
+  const lh=55,img=(u,w,h)=>new d.ImageRun({data:b64(u),type:'png',transformation:{width:Math.round(lh*w/h),height:lh}});
+  const leftLogo=()=>{const p=[];if(st.logo)p.push(new d.Paragraph({spacing:{after:0},indent:{left:-110},children:[img(st.logo,st.lw,st.lh)]}));if(!p.length)p.push(new d.Paragraph(''));return p};
+  const rightLogos=()=>{const rr=[];(e.logos||[]).forEach((l,i)=>{if(i)rr.push(new d.TextRun({text:'     '}));rr.push(img(l.data,l.w,l.h))});return [new d.Paragraph({alignment:AL.RIGHT,indent:{right:-110},spacing:{after:0},children:rr})]};
+  const sp=new d.Paragraph({spacing:{after:0},children:[]});
+  const hOther=()=>new d.Header({children:[table([row([cell(leftLogo(),Math.floor(W/2)),cell(rightLogos(),Math.floor(W/2))])],[Math.floor(W/2),Math.floor(W/2)],noB),sp]});
+  const t1=2200,t3=2200,t2=W-t1-t3,vc=d.VerticalAlign.CENTER;
+  const hFirst=()=>new d.Header({children:[table([row([cell(leftLogo(),t1,{va:vc}),cell([new d.Paragraph({alignment:AL.CENTER,spacing:{after:0},children:[tx(TITULO,{b:true,s:sz+6})]})],t2,{va:vc}),cell(rightLogos(),t3,{va:vc})])],[t1,t2,t3],noB),sp]});
+  const contacto=[st.nombre,...String(st.lineas||'').split('\n')].map(s=>String(s||'').trim()).filter(Boolean).join(' · ');
+  const foot=()=>new d.Footer({children:[new d.Paragraph({alignment:AL.CENTER,spacing:{after:0},children:[new d.TextRun({text:contacto,size:sz-4,font,color:'666666'})]}),
+    new d.Paragraph({alignment:AL.CENTER,children:[new d.TextRun({size:sz-4,font,color:'666666',children:[`IEE · ${dirCorta(e)} · Página `,d.PageNumber.CURRENT,' de ',d.PageNumber.TOTAL_PAGES]})]})]});
+  const doc=new d.Document({styles:{default:{document:{run:{font,size:sz}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1417,right:1417,header:400,footer:400}}},headers:{default:hOther(),first:hFirst()},footers:{default:foot(),first:foot()},children:kids}]});
+  const blob=await d.Packer.toBlob(doc);
+  const name=`IEE_${(e.nombre||'edificio').replace(/[^\w.-]+/g,'_')}_ficha.docx`;
+  if(DIR&&dirOk){try{const ruta=await guardarEnCarpeta(blob,name,e);await autoCopia(true);alert('✔ Guardado en: '+ruta);return}catch(er){alert('No se pudo guardar en la carpeta ('+(er.message||er)+'). Se descargará.')}}
+  dl(blob,name)}
+window.addEventListener('unhandledrejection',e=>alert('Error: '+(e.reason&&e.reason.message||e.reason)));
+(async()=>{try{DIR=await kvGet('dir')||null}catch(_){DIR=null}S=await kvGet('state')||{studio:{nombre:'',lineas:'',firmante:'',logo:null,tec:{}},iees:[]};norm();render();
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')})();
+</script></body></html>
