@@ -41,7 +41,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='0.2',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='0.2.1',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE INSPECCIÓN IEE';
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
  tipologia:['Edificación exenta/aislada o pareada en parcela/bloque abierto','Edificación entre medianeras','Edificación en manzana cerrada','Vivienda unifamiliar aislada o pareada','Vivienda unifamiliar adosada o en hilera','Otra'],
@@ -245,8 +245,12 @@ async function generar0(e,dirOk){
   const t1=2200,t3=2200,t2=W-t1-t3,vc=d.VerticalAlign.CENTER;
   const hFirst=()=>new d.Header({children:[table([row([cell(leftLogo(),t1,{va:vc}),cell([new d.Paragraph({alignment:AL.CENTER,spacing:{after:0},children:[tx(TITULO,{b:true,s:sz+6})]})],t2,{va:vc}),cell(rightLogos(),t3,{va:vc})])],[t1,t2,t3],noB),sp]});
   const contacto=[st.nombre,...String(st.lineas||'').split('\n')].map(s=>String(s||'').trim()).filter(Boolean).join(' · ');
-  const foot=()=>new d.Footer({children:[new d.Paragraph({alignment:AL.CENTER,spacing:{after:0},children:[new d.TextRun({text:contacto,size:sz-4,font,color:'666666'})]}),
-    new d.Paragraph({alignment:AL.CENTER,children:[new d.TextRun({size:sz-4,font,color:'666666',children:[`IEE · ${dirCorta(e)} · Página `,d.PageNumber.CURRENT,' de ',d.PageNumber.TOTAL_PAGES]})]})]});
+  const fr=(children)=>new d.Paragraph({alignment:AL.CENTER,spacing:{after:0},children});
+  const fs=sz-4,gris='666666';
+  const foot=()=>new d.Footer({children:[
+    fr([new d.TextRun({text:contacto,size:fs,font,color:gris})]),
+    fr([new d.TextRun({text:'IEE · '+(e.nombre||dirCorta(e)),size:fs,font,color:gris})]),
+    fr([new d.TextRun({size:fs,font,color:gris,children:['Página ',d.PageNumber.CURRENT,' de ',d.PageNumber.TOTAL_PAGES]})])]});
   const doc=new d.Document({styles:{default:{document:{run:{font,size:sz}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1417,right:1417,header:400,footer:400}}},headers:{default:hOther(),first:hFirst()},footers:{default:foot(),first:foot()},children:kids}]});
   const blob=await d.Packer.toBlob(doc);
   const name=`IEE_${(e.nombre||'edificio').replace(/[^\w.-]+/g,'_')}_ficha.docx`;
