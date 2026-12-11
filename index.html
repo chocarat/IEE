@@ -41,8 +41,9 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='0.3.2',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='0.4',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE INSPECCIÓN IEE';
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
  tipologia:['Edificación exenta/aislada o pareada en parcela/bloque abierto','Edificación entre medianeras','Edificación en manzana cerrada','Vivienda unifamiliar aislada o pareada','Vivienda unifamiliar adosada o en hilera','Otra'],
  usos:['Residencial vivienda','Residencial privado con locales comerciales','Administrativo','Comercial','Docente','Sanitario','Industrial','Otros'],
@@ -53,7 +54,10 @@ const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Com
 const COMUN=['Portal','Vestíbulo','Pasillo / distribuidor','Escalera','Cuarto de contadores','Cuarto de basuras','Cuarto de máquinas de ascensor','Ascensor','Castillete','Cubierta','Azotea','Patio','Patio de luces','Fachada','Medianería','Garaje (zona común)','Sótano','Instalaciones generales','Zonas exteriores'];
 const PRIV=['Vivienda','Local','Trastero','Oficina','Garaje / plaza'];
 const GRP=[['Viviendas','nViv','sViv',/^vivienda/i],['Locales','nLoc','sLoc',/^local/i],['Oficinas','nOfi','sOfi',/^oficina/i],['Trasteros','nTra','sTra',/^trastero/i],['Garajes (plazas)','nGar','sGar',/^garaje/i]];
-const OPT={suelo:['Cerámico','Gres porcelánico','Terrazo','Parquet / tarima','Mármol / piedra','Hidráulico','Hormigón pulido','Microcemento','Vinílico / laminado'],
+const OPT={estado:['Habitado','No habitado','En obras','Abandonado / en ruina','No se pudo acceder'],
+ fachUbic:['Exterior (a calle)','Exterior (a espacio libre)','A patio interior','A patio de manzana','Medianera'],
+ fachOri:['Norte','Noreste','Este','Sureste','Sur','Suroeste','Oeste','Noroeste'],
+ suelo:['Cerámico','Gres porcelánico','Terrazo','Parquet / tarima','Mármol / piedra','Hidráulico','Hormigón pulido','Microcemento','Vinílico / laminado'],
  carp:['Aluminio','Aluminio con rotura de puente térmico','Madera','PVC','Acero','Mixta'],
  vidrio:['Simple','Doble acristalamiento','Doble con baja emisividad','Laminado / seguridad','Translúcido'],
  persiana:['No tiene','Sí: PVC','Sí: aluminio','Sí: madera','Sí: otra'],
@@ -69,6 +73,7 @@ const identStr=it=>[it.planta?'Planta '+it.planta:'',it.numero?'Nº '+it.numero:
 const catN=c=>c==='comun'?'Zona común':'Elemento privativo';
 const tiposDe=c=>[...(c==='comun'?COMUN:PRIV),...((S.custom||{})[c==='comun'?'comun':'priv']||[])];
 const esAsc=it=>it.cat==='comun'&&/^ascensor/i.test((it.tipo||'').trim());
+const esFach=it=>it.cat==='comun'&&/^fachada/i.test((it.tipo||'').trim());
 function insp(e){const r={otros:{},total:0};GRP.forEach(g=>r[g[1]]=0);
   (e.items||[]).filter(i=>i.cat!=='comun').forEach(i=>{r.total++;const t=(i.tipo||'').trim();const g=GRP.find(g=>g[3].test(t));if(g)r[g[1]]++;else{const k=t||'Sin tipo';r.otros[k]=(r.otros[k]||0)+1}});return r}
 function inspTxt(e){const r=insp(e);const a=GRP.filter(g=>r[g[1]]).map(g=>g[0]+': '+r[g[1]]);Object.entries(r.otros).forEach(([k,v])=>a.push(k+': '+v));return a.join(' · ')}
@@ -135,6 +140,7 @@ function vIEE(){const e=I(),r=insp(e);
   <div class="card"><h3>Urbanismo y suelo</h3>
   ${fl('clasif','Tipo de suelo (clasificación)',{list:L.clasif})}${fl('planeamiento','Planeamiento en vigor')}${fl('ordenanza','Ordenanza / zona')}${fl('protegidos','Elementos protegidos',{ph:'No tiene'})}${ta('terreno','Terreno / observaciones del suelo')}</div>
   <div class="card"><h3>Imágenes</h3>${planoUI()}${fachadasUI()}</div>
+  <div class="card"><h3>Firma del informe</h3><div class="grid2">${fl('firmaLugar','Lugar',{ph:(S.studio.tec||{}).pob||'Población'})}${fl('firmaFecha','Fecha',{type:'date'})}</div><p class="mut">Si dejas el lugar vacío se usa la población del técnico (Ajustes). Si dejas la fecha vacía se usa la del día en que generes el Word.</p></div>
   <div class="card"><h3>Documento Word</h3><label>Color de sombreado de las tablas y títulos</label><input type="color" data-t="o" data-k="color" value="${e.color||'#d9d9d9'}">
   <h3 style="margin-top:14px">Logos de este IEE (cabecera, derecha)</h3>${e.logos.map((l,i)=>`<div class="lg"><img src="${l.data}"><button class="red" onclick="delLogo(${i})">✕</button></div>`).join('')}
   <label>Añadir logos</label><input type="file" accept="image/*" multiple onchange="addLogos(this)"><p class="mut">El logo del estudio (izquierda) se configura en Ajustes.</p></div>
@@ -143,7 +149,7 @@ function vItems(){const e=I(),its=[...e.items].reverse();
   const nc=e.items.filter(i=>i.cat==='comun').length,np=e.items.length-nc;
   return `<div class="card"><b>${esc(e.nombre)}</b><div class="mut">${esc(dirLarga(e))}</div><div class="mut">${nc} zonas comunes · ${np} elementos privativos</div>${np?`<div class="mut">Privativos inspeccionados: <b>${esc(inspTxt(e))}</b></div>`:''}</div>
   <button class="big" onclick="nuevoItem('comun')">+ Zona común</button><button class="big" onclick="nuevoItem('priv')">+ Elemento privativo</button><div style="height:10px"></div>
-  ${its.map(it=>`<div class="card" style="border-left:6px solid ${it.cat==='comun'?'#c2611f':'#888'}"><b>${esc(it.tipo||'(sin tipo)')}</b>${identStr(it)?' · '+esc(identStr(it)):''}<div class="mut">${fmtF(it.fecha)} · ${catN(it.cat)} · 📷 ${it.fotos.length}</div>
+  ${its.map(it=>`<div class="card" style="border-left:6px solid ${it.cat==='comun'?'#c2611f':'#888'}"><b>${esc(it.tipo||'(sin tipo)')}</b>${identStr(it)?' · '+esc(identStr(it)):''}<div class="mut">${fmtF(it.fecha)} · ${catN(it.cat)}${it.estado?' · '+esc(it.estado):''} · 📷 ${it.fotos.length}</div>
   <button onclick="go('item','${e.id}','${it.id}')">Abrir</button><button class="sec" onclick="dupItem('${it.id}')">⧉ Duplicar</button><button class="red" onclick="delItem('${it.id}')">✕</button></div>`).join('')}
   <button class="sec" onclick="go('home')">Volver</button><button onclick="generarWord('${e.id}',this)">📄 Generar Word</button>`}
 function nuevoItem(cat){const e=I(),it={id:uid(),fecha:hoy(),cat,tipo:'',planta:'',numero:'',letra:'',detalle:'',obs:'',fotos:[]};e.items.push(it);save();go('item',e.id,it.id)}
@@ -155,10 +161,12 @@ function vItem(){const e=I(),it=IT(),p=it.cat!=='comun',sx={src:it,t:'i'};
   return `<div class="card"><b>${esc(e.nombre)}</b>
   <div class="grid2"><div><label>Fecha</label><input type="date" data-t="i" data-k="fecha" value="${esc(it.fecha)}"></div>
   <div><label>Se trata de</label><select data-t="i" data-k="cat" data-rr="1"><option value="comun" ${!p?'selected':''}>Zona común</option><option value="priv" ${p?'selected':''}>Elemento privativo</option></select></div></div>
-  <label>${p?'Tipo (vivienda, local, trastero…)':'Zona (portal, cubierta, patio…)'}</label><input type="text" list="dl_tipo" value="${esc(it.tipo)}" placeholder="Elige o escribe uno nuevo" onchange="setTipo(this.value)"><datalist id="dl_tipo">${tiposDe(it.cat).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
+  <label>${p?'Tipo (vivienda, local, trastero…)':'Zona (portal, cubierta, fachada, patio…)'}</label><input type="text" list="dl_tipo" value="${esc(it.tipo)}" placeholder="Elige o escribe uno nuevo" onchange="setTipo(this.value)"><datalist id="dl_tipo">${tiposDe(it.cat).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
   <div class="sub">Identificación</div>
   <div class="grid2">${fl('planta','Planta',{...sx,ph:'Baja, 1ª, -1…'})}${fl('numero','Número',sx)}</div>
   <div class="grid2">${fl('letra','Letra',sx)}${fl('detalle','Otros datos',{...sx,ph:'Portal 2, escalera B…'})}</div></div>
+  ${esFach(it)?`<div class="card"><h3>Fachada</h3>
+  ${fl('fachUbic','Da a',{...sx,list:OPT.fachUbic})}${fl('fachOri','Orientación',{...sx,list:OPT.fachOri})}</div>`:''}
   ${esAsc(it)?`<div class="card"><h3>Ascensor</h3>
   <label>¿Adaptado?</label><select data-t="i" data-k="ascAdap"><option value=""></option>${['Sí','No'].map(v=>`<option ${it.ascAdap===v?'selected':''}>${v}</option>`).join('')}</select>
   <div class="sub">Cabina (cm)</div>
@@ -166,6 +174,7 @@ function vItem(){const e=I(),it=IT(),p=it.cat!=='comun',sx={src:it,t:'i'};
   <div class="grid2">${fl('cabAlto','Altura',{...sx,type:'number'})}${fl('puertaAncho','Ancho de puerta',{...sx,type:'number'})}</div>
   <div class="grid2">${fl('ascParadas','Nº de paradas',{...sx,type:'number'})}${fl('ascCapac','Capacidad',{...sx,ph:'6 pers. / 450 kg'})}</div></div>`:''}
   ${p?`<div class="card"><h3>Características</h3>
+  ${fl('estado','Estado',{...sx,list:OPT.estado})}
   ${fl('suelo','Tipo de suelo',{...sx,list:OPT.suelo})}
   ${fl('carp','Carpintería exterior (predominante)',{...sx,list:OPT.carp})}${chk('carpVarios','Hay varios tipos de carpintería',it)}${it.carpVarios?fl('carpOtros','Otros tipos presentes',{...sx,ph:'Madera en cocina, PVC en dormitorios…'}):''}
   ${fl('vidrio','Vidrio (predominante)',{...sx,list:OPT.vidrio})}${chk('vidrioVarios','Hay varios tipos de vidrio',it)}${it.vidrioVarios?fl('vidrioOtros','Otros tipos presentes',sx):''}
@@ -368,13 +377,22 @@ async function generar0(e,dirOk){
         kids.push(new d.Paragraph({keepNext:true,spacing:{before:220,after:80},border:{bottom:{style:d.BorderStyle.SINGLE,size:8,color:fill,space:2}},children:[tx(`${n+1}. ${[it.tipo||(priv?'Elemento privativo':'Zona común'),identStr(it)].filter(Boolean).join(' · ')}`,{b:true,s:sz+1})]}));
         const aire=it.aire==='Sí'?['Sí',it.aireUds?it.aireUds+' ud.':'',it.aireTipo,it.aireUbic?'ud. exterior: '+it.aireUbic:''].filter(Boolean).join(' · '):(it.aire||'');
         const rows=[['Fecha',fmtF(it.fecha)]];
+        if(esFach(it))rows.push(['Fachada que da a',it.fachUbic],['Orientación',it.fachOri]);
         if(esAsc(it)){const med=[it.cabAncho,it.cabFondo,it.cabAlto].map(v=>String(v||'').trim());
           rows.push(['Adaptado',it.ascAdap],['Cabina (ancho × fondo × altura)',med.some(Boolean)?med.map(v=>v||'—').join(' × ')+' cm':''],['Ancho de puerta',it.puertaAncho?it.puertaAncho+' cm':''],['Nº de paradas',it.ascParadas],['Capacidad',it.ascCapac])}
-        if(priv)rows.push(['Suelo',it.suelo],['Carpintería exterior',varios(it.carp,it.carpVarios,it.carpOtros)],['Vidrio',varios(it.vidrio,it.vidrioVarios,it.vidrioOtros)],['Persianas',it.persiana],['ACS',it.acs],['Aire acondicionado',aire]);
+        if(priv)rows.push(['Estado',it.estado],['Suelo',it.suelo],['Carpintería exterior',varios(it.carp,it.carpVarios,it.carpOtros)],['Vidrio',varios(it.vidrio,it.vidrioVarios,it.vidrioOtros)],['Persianas',it.persiana],['ACS',it.acs],['Aire acondicionado',aire]);
         rows.push(['Observaciones',it.obs,true]);
         kids.push(kvRows(rows.filter(p=>p[1]&&String(p[1]).trim()!=='')));
         if((it.fotos||[]).length){kids.push(new d.Paragraph({spacing:{after:60},children:[]}));kids.push(grid(it.fotos,''))}
       })})}
+  const fp=(e.firmaFecha||hoy()).split('-'),lugar=(e.firmaLugar||'').trim()||(tc.pob||'').trim()||'__________';
+  const kp=(t,x={})=>new d.Paragraph({keepNext:!x.last,keepLines:true,alignment:AL.CENTER,spacing:{before:x.before||0,after:x.after||0},children:[tx(t,x)]});
+  kids.push(new d.Paragraph({keepNext:true,keepLines:true,spacing:{before:480,after:240},children:[tx(`En ${lugar}, a ${+fp[2]} de ${MESES[+fp[1]-1]} de ${fp[0]}.`)]}));
+  kids.push(kp('El técnico competente',{b:true}));
+  kids.push(new d.Paragraph({keepNext:true,spacing:{before:1100,after:0},children:[]}));
+  const lin=[tc.nombre,[tc.titulacion,tc.colegio,tc.colegiado?'colegiado nº '+tc.colegiado:''].filter(Boolean).join(' · ')].filter(Boolean);
+  if(!lin.length)lin.push('__________');
+  lin.forEach((t,i)=>kids.push(kp(t,{b:i===0,last:i===lin.length-1})));
   const lh=55,img=(u,w,h)=>new d.ImageRun({data:b64(u),type:'png',transformation:{width:Math.round(lh*w/h),height:lh}});
   const leftLogo=()=>{const p=[];if(st.logo)p.push(new d.Paragraph({spacing:{after:0},indent:{left:-110},children:[img(st.logo,st.lw,st.lh)]}));if(!p.length)p.push(new d.Paragraph(''));return p};
   const rightLogos=()=>{const rr=[];(e.logos||[]).forEach((l,i)=>{if(i)rr.push(new d.TextRun({text:'     '}));rr.push(img(l.data,l.w,l.h))});return [new d.Paragraph({alignment:AL.RIGHT,indent:{right:-110},spacing:{after:0},children:rr})]};
