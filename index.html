@@ -35,13 +35,12 @@ button.sec{background:#e3e8ef;color:#c2611f}button.red{background:#b3261e}button
 <header class="top"><h1 id="tt">IEE</h1><button class="sec" onclick="go('home')">Inicio</button><button class="sec" onclick="go('ajustes')">⚙</button></header>
 <main id="app"></main>
 <script src="https://unpkg.com/docx@9/dist/index.iife.js"></script>
-<script src="https://unpkg.com/docx@9/dist/index.iife.js"></script>
 <script>
 const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','Georgia','Segoe UI'];
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='1.1',FECHA_V='12/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='1.2',FECHA_V='12/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE INSPECCIÓN IEE';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
@@ -106,11 +105,11 @@ function vHome(){
     <button onclick="go('iee','${e.id}')">Datos del edificio</button><button onclick="go('items','${e.id}')">🔍 Inspección (${e.items.length})</button><button class="sec" onclick="generarWord('${e.id}',this)">📄 Generar Word</button></div>`});
   return h}
 const fl=(k,l,x={})=>{const e=x.src||I(),t=x.t||'o',id=x.list?'dl_'+(x.t||'o')+k:'';return `<div><label>${l}</label><input type="${x.type||'text'}" ${x.type==='number'?'step="any" inputmode="decimal"':''} data-t="${t}" data-k="${k}" value="${esc(e[k])}" ${id?`list="${id}"`:''} ${x.ph?`placeholder="${esc(x.ph)}"`:''}>${id?`<datalist id="${id}">${x.list.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</div>`};
-const ta=(k,l)=>`<label>${l}</label><textarea data-t="o" data-k="${k}" style="min-height:70px">${esc(I()[k])}</textarea>`;
+const ta=(k,l)=>`<label>${l}</label><textarea id="ta_${k}" data-t="o" data-k="${k}" style="min-height:70px">${esc(I()[k])}</textarea><button class="sec" onclick="dictar('ta_${k}')">🎤 Dictar</button>`;
 const dist=(g,r)=>{const e=I();return `<div class="row"><b style="flex:0 0 96px">${g[0].replace(' (plazas)','')}</b><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${g[1]}" value="${esc(e[g[1]])}" placeholder="Nº"><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${g[2]}" value="${esc(e[g[2]])}" placeholder="m² medios"><span class="mut" style="flex:0 0 74px;text-align:right">Insp.: <b>${r[g[1]]}</b></span></div>`};
 const btnFile=(txt,extra,fn)=>`<label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px;margin-top:6px">${txt}<input type="file" accept="image/*" ${extra} hidden onchange="${fn}"></label>`;
 function planoUI(){const e=I(),im=e.plano;return `<div style="margin:8px 0"><b>Plano de situación (captura de Catastro, etc.)</b>${im?`<img src="${im.data}" style="max-width:100%;max-height:220px;display:block;margin:6px 0;border-radius:6px"><input type="text" data-t="o" data-k="planoPie" value="${esc(e.planoPie)}" placeholder="Pie de imagen"><button class="red" onclick="delImg('plano')">✕ Quitar</button>`:''}<div>${btnFile('🖼 '+(im?'Cambiar':'Añadir'),'',"setImg('plano',this)")}</div></div>`}
-function fachadasUI(){const e=I();return `<div style="margin:12px 0 0;padding-top:10px;border-top:1px solid #eee"><b>Fotografías (fachadas, etc.)</b>${e.fachadas.map((im,i)=>`<div class="ph"><img src="${im.data}"><div class="f"><input type="text" value="${esc(im.pie)}" placeholder="Pie (p. ej. Fachada principal)" oninput="I().fachadas[${i}].pie=this.value;save()"><button class="red" onclick="delFach(${i})">✕ Quitar</button></div></div>`).join('')}<div>${btnFile('🖼 Añadir fotos','multiple',"addFach(this)")}</div></div>`}
+function fachadasUI(){const e=I();return `<div style="margin:12px 0 0;padding-top:10px;border-top:1px solid #eee"><b>Fotografías (fachadas, etc.)</b>${e.fachadas.map((im,i)=>`<div class="ph"><img src="${im.data}"><div class="f"><input type="text" id="pief${i}" value="${esc(im.pie)}" placeholder="Pie (p. ej. Fachada principal)" oninput="I().fachadas[${i}].pie=this.value;save()"><button class="sec" onclick="dictar('pief${i}')">🎤 Dictar pie</button><button class="red" onclick="delFach(${i})">✕ Quitar</button></div></div>`).join('')}<div>${btnFile('🖼 Añadir fotos','multiple',"addFach(this)")}</div></div>`}
 const DOCP=['Titularidad','Datos del presidente','Datos de la comunidad de propietarios','Certificación catastral','ITE/IEE/Inspecciones previas','Libro del edificio','CEE previo','Boletines de instalaciones','Documentación del ascensor','Licencias','Registro de obras previas'];
 const DOCX=['Planos / proyecto','Facturas','Contratos','Actas de la comunidad','Seguro del edificio','Requerimientos'];
 function docsUI(){const e=I(),ya=new Set(e.docs.map(x=>x.nombre.toLowerCase()));
@@ -198,7 +197,7 @@ function vItem(){const e=I(),it=IT(),p=it.cat!=='comun',sx={src:it,t:'i'};
   <div class="card"><h3>Fotos (${it.fotos.length})</h3>
   <label style="display:inline-block;background:#c2611f;color:#fff;padding:11px 14px;border-radius:8px">📷 Hacer foto<input type="file" accept="image/*" capture="environment" hidden onchange="addFotos(this)"></label>
   <label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px">🖼 Galería<input type="file" accept="image/*" multiple hidden onchange="addFotos(this)"></label>
-  ${it.fotos.map((f,i)=>`<div class="ph"><img src="${f.data}"><div class="f"><input type="text" placeholder="Pie de foto" value="${esc(f.pie)}" oninput="FT()[${i}].pie=this.value;save()">
+  ${it.fotos.map((f,i)=>`<div class="ph"><img src="${f.data}"><div class="f"><input type="text" id="pie${i}" placeholder="Pie de foto" value="${esc(f.pie)}" oninput="FT()[${i}].pie=this.value;save()"><button class="sec" onclick="dictar('pie${i}')">🎤 Dictar pie</button>
   <button onclick="editFoto(${i})">✏ Marcar</button>${f.orig?`<button class="sec" onclick="restFoto(${i})">↺ Original</button>`:''}<button class="sec" onclick="moveFoto(${i},-1)">↑</button><button class="sec" onclick="moveFoto(${i},1)">↓</button><button class="red" onclick="delFoto(${i})">✕</button></div></div>`).join('')}</div>
   <div class="bar"><button class="big" onclick="go('items','${e.id}')">✔ Hecho</button></div>`}
 async function addFotos(inp){try{for(const f of inp.files){const r=await reduce(f,1600,'image/jpeg');FT().push({...r,pie:''})}}catch(e){alert('Error con la foto: '+e.message)}inp.value='';save();render()}
@@ -240,8 +239,10 @@ function editFoto(i){
 }
 function restFoto(i){const f=FT()[i];if(f.orig&&confirm('¿Volver a la foto original sin marcas?')){f.data=f.orig;delete f.orig;save();render()}}
 
+function cap(t){return String(t||'').replace(/(^\s*|[.!?]\s+|\n\s*)([a-záéíóúüñ])/g,(m,a,b)=>a+b.toUpperCase())}
+function fin(t){t=cap(String(t||'').trim());return t&&!/[.!?:;]$/.test(t)?t+'.':t}
 function dictar(id){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){alert('Usa el micrófono del teclado del móvil.');return}
-  const r=new R();r.lang='es-ES';r.onresult=e=>{const t=e.results[0][0].transcript,el=document.getElementById(id);el.value+=(el.value?' ':'')+t;el.dispatchEvent(new Event('input'))};r.start()}
+  const r=new R();r.lang='es-ES';r.onresult=e=>{let t=e.results[0][0].transcript.trim();t=t.charAt(0).toUpperCase()+t.slice(1);const el=document.getElementById(id),pv=el.value.trim();el.value=pv?(/[.!?:]$/.test(pv)?pv+' ':pv+'. ')+t:t;el.dispatchEvent(new Event('input'))};r.start()}
 
 function vAjustes(){const s=S.studio,t=s.tec,f=S.fmt;
   const ft=(k,l,ph)=>`<label>${l}</label><input type="text" data-t="t" data-k="${k}" value="${esc(t[k])}" ${ph?`placeholder="${esc(ph)}"`:''}>`;
@@ -356,7 +357,7 @@ async function generar0(e,dirOk){
     const body=dr.map(g=>row([cell(pp(g[0],{after:0}),a),cell(ce(num(e[g[1]])),b),cell(ce(num(e[g[2]])),c)].concat(nIt?[cell(ce(R[g[1]]?String(R[g[1]]):'0'),dd)]:[])))
       .concat(otros.map(([k,v])=>row([cell(pp(k,{after:0}),a),cell(ce(''),b),cell(ce(''),c),cell(ce(String(v)),dd)])));
     kids.push(table(hdr.concat(body),nIt?[a,b,c,dd]:[a,b,c+dd]))}
-  kv('DATOS URBANÍSTICOS',[['Tipo de suelo',e.clasif],['Planeamiento en vigor',e.planeamiento],['Ordenanza / zona',e.ordenanza],['Elementos protegidos',e.protegidos],['Terreno',e.terreno,true]]);
+  kv('DATOS URBANÍSTICOS',[['Tipo de suelo',e.clasif],['Planeamiento en vigor',e.planeamiento],['Ordenanza / zona',e.ordenanza],['Elementos protegidos',e.protegidos],['Terreno',fin(e.terreno),true]]);
   if((e.docs||[]).length){kids.push(title('DOCUMENTACIÓN'));const cw=[3300,1300,1300,W-5900],hd=(t,w)=>cell(pp(t,{b:true,c:fc,after:0,al:AL.CENTER}),w,{fill});
     kids.push(table([row([cell(pp('Documento',{b:true,c:fc,after:0}),cw[0],{fill}),hd('Solicitado',cw[1]),hd('Aportado',cw[2]),cell(pp('Observaciones',{b:true,c:fc,after:0}),cw[3],{fill})]),
       ...e.docs.map(x=>row([cell(pp(x.nombre,{after:0}),cw[0]),cell(pp(x.sol?'Sí':'–',{after:0,al:AL.CENTER}),cw[1]),cell(pp(x.apo?'Sí':'–',{after:0,al:AL.CENTER}),cw[2]),cell(pp(x.obs||'',{after:0}),cw[3])]))],cw))}
@@ -366,8 +367,8 @@ async function generar0(e,dirOk){
   const grid=(arr,def)=>{const per=+F.porFila||2,cw=Math.floor(W/per),mw=Math.floor(cw/15)-14,rows=[];
     for(let i=0;i<arr.length;i+=per){const cs=[];
       for(let j=0;j<per;j++){const im=arr[i+j];
-        const cap=im?(im.pie||(def?def+' '+(i+j+1):'')):'';
-        cs.push(cell(im?[new d.Paragraph({alignment:AL.CENTER,spacing:{after:40},children:[imgRun(im,mw,altoPx)]}),...(cap?pp(cap,{s:sz-2,al:AL.CENTER}):[])]:[new d.Paragraph('')],cw))}
+        const cp=im?(cap(im.pie)||(def?def+' '+(i+j+1):'')):'';
+        cs.push(cell(im?[new d.Paragraph({alignment:AL.CENTER,spacing:{after:40},children:[imgRun(im,mw,altoPx)]}),...(cp?pp(cp,{s:sz-2,al:AL.CENTER}):[])]:[new d.Paragraph('')],cw))}
       rows.push(row(cs))}
     return table(rows,Array(per).fill(cw),noB)};
   if(e.plano){kids.push(title('PLANO DE SITUACIÓN',true));
@@ -400,7 +401,7 @@ async function generar0(e,dirOk){
         if(esAsc(it)){const med=[it.cabAncho,it.cabFondo,it.cabAlto].map(v=>String(v||'').trim());
           rows.push(['Adaptado',it.ascAdap],['Cabina (ancho × fondo × altura)',med.some(Boolean)?med.map(v=>v||'—').join(' × ')+' cm':''],['Ancho de puerta',it.puertaAncho?it.puertaAncho+' cm':''],['Nº de paradas',it.ascParadas],['Capacidad',it.ascCapac])}
         if(priv)rows.push(['Estado',it.estado],['Suelo',it.suelo],['Carpintería exterior',varios(it.carp,it.carpVarios,it.carpOtros)],['Vidrio',varios(it.vidrio,it.vidrioVarios,it.vidrioOtros)],['Persianas',it.persiana],['ACS',it.acs],['Aire acondicionado',aire]);
-        rows.push(['Observaciones',it.obs,true]);
+        rows.push(['Observaciones',fin(it.obs),true]);
         const nf=(it.fotos||[]).length;
         kids.push(kvRows(rows.filter(p=>p[1]&&String(p[1]).trim()!==''),nf?'all':true));
         if(nf){kids.push(new d.Paragraph({keepNext:true,spacing:{after:60},children:[]}));kids.push(grid(it.fotos,''))}
