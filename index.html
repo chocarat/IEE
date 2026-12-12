@@ -41,7 +41,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='0.4',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='1.0',FECHA_V='12/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE INSPECCIÓN IEE';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
@@ -86,7 +86,7 @@ const I=()=>S.iees.find(x=>x.id===view.id);
 const IT=()=>I().items.find(x=>x.id===view.item);
 const FT=()=>IT().fotos;
 const target=t=>t==='s'?S.studio:t==='t'?S.studio.tec:t==='f'?S.fmt:t==='i'?IT():I();
-function normE(e){e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.items=e.items||[];delete e.visitas;
+function normE(e){e.docs=e.docs||[];e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.items=e.items||[];delete e.visitas;
   if(e.fachada){e.fachadas.push(Object.assign({},e.fachada,{pie:e.fachadaPie||''}));delete e.fachada;delete e.fachadaPie}
   e.items.forEach(it=>{it.fotos=it.fotos||[]})}
 function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};S.studio.tec=S.studio.tec||{};S.custom=S.custom||{comun:[],priv:[]};S.iees=S.iees||[];S.iees.forEach(normE)}
@@ -111,6 +111,16 @@ const dist=(g,r)=>{const e=I();return `<div class="row"><b style="flex:0 0 96px"
 const btnFile=(txt,extra,fn)=>`<label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px;margin-top:6px">${txt}<input type="file" accept="image/*" ${extra} hidden onchange="${fn}"></label>`;
 function planoUI(){const e=I(),im=e.plano;return `<div style="margin:8px 0"><b>Plano de situación (captura de Catastro, etc.)</b>${im?`<img src="${im.data}" style="max-width:100%;max-height:220px;display:block;margin:6px 0;border-radius:6px"><input type="text" data-t="o" data-k="planoPie" value="${esc(e.planoPie)}" placeholder="Pie de imagen"><button class="red" onclick="delImg('plano')">✕ Quitar</button>`:''}<div>${btnFile('🖼 '+(im?'Cambiar':'Añadir'),'',"setImg('plano',this)")}</div></div>`}
 function fachadasUI(){const e=I();return `<div style="margin:12px 0 0;padding-top:10px;border-top:1px solid #eee"><b>Fotografías (fachadas, etc.)</b>${e.fachadas.map((im,i)=>`<div class="ph"><img src="${im.data}"><div class="f"><input type="text" value="${esc(im.pie)}" placeholder="Pie (p. ej. Fachada principal)" oninput="I().fachadas[${i}].pie=this.value;save()"><button class="red" onclick="delFach(${i})">✕ Quitar</button></div></div>`).join('')}<div>${btnFile('🖼 Añadir fotos','multiple',"addFach(this)")}</div></div>`}
+const DOCP=['Titularidad','Datos del presidente','Datos de la comunidad de propietarios','Certificación catastral','ITE/IEE/Inspecciones previas','Libro del edificio','CEE previo','Boletines de instalaciones','Documentación del ascensor','Licencias','Registro de obras previas'];
+const DOCX=['Planos / proyecto','Facturas','Contratos','Actas de la comunidad','Seguro del edificio','Requerimientos'];
+function docsUI(){const e=I(),ya=new Set(e.docs.map(x=>x.nombre.toLowerCase()));
+  return (e.docs.length?e.docs.map((x,i)=>`<div class="card" style="padding:8px"><b>${esc(x.nombre)}</b>
+  <div class="grid2"><label class="chk" style="border:0"><input type="checkbox" ${x.sol?'checked':''} onchange="I().docs[${i}].sol=this.checked;save()">Solicitado</label><label class="chk" style="border:0"><input type="checkbox" ${x.apo?'checked':''} onchange="I().docs[${i}].apo=this.checked;save()">Aportado</label></div>
+  <input type="text" placeholder="Observaciones (fecha, nº, estado…)" value="${esc(x.obs)}" oninput="I().docs[${i}].obs=this.value;save()"><button class="red" onclick="delDoc(${i})">✕ Quitar</button></div>`).join(''):'<p class="mut">Sin documentos.</p>')
+  +`<input type="text" id="docNew" list="docList" placeholder="Añadir documento…"><datalist id="docList">${[...DOCP,...DOCX].filter(p=>!ya.has(p.toLowerCase())).map(p=>`<option value="${esc(p)}">`).join('')}</datalist><button onclick="addDoc()">+ Añadir</button><button class="sec" onclick="addDocBase()">Añadir lista habitual</button>`}
+function addDoc(){const v=document.getElementById('docNew').value.trim(),e=I();if(!v)return;if(!e.docs.some(x=>x.nombre.toLowerCase()===v.toLowerCase()))e.docs.push({id:uid(),nombre:v,sol:false,apo:false,obs:''});save();render()}
+function addDocBase(){const e=I();DOCP.forEach(p=>{if(!e.docs.some(x=>x.nombre.toLowerCase()===p.toLowerCase()))e.docs.push({id:uid(),nombre:p,sol:false,apo:false,obs:''})});save();render()}
+function delDoc(i){if(confirm('¿Quitar este documento de la lista?')){I().docs.splice(i,1);save();render()}}
 function vIEE(){const e=I(),r=insp(e);
   return `<div class="card"><h3>Identificación</h3>
   ${fl('nombre','Expediente / nombre (para nombrar archivos)')}
@@ -139,6 +149,7 @@ function vIEE(){const e=I(),r=insp(e);
   ${GRP.map(g=>dist(g,r)).join('')}<p class="mut">«Insp.» se calcula solo a partir de las hojas de inspección de elementos privativos.</p></div>
   <div class="card"><h3>Urbanismo y suelo</h3>
   ${fl('clasif','Tipo de suelo (clasificación)',{list:L.clasif})}${fl('planeamiento','Planeamiento en vigor')}${fl('ordenanza','Ordenanza / zona')}${fl('protegidos','Elementos protegidos',{ph:'No tiene'})}${ta('terreno','Terreno / observaciones del suelo')}</div>
+  <div class="card"><h3>Documentación</h3><p class="mut">Marca si el documento está solicitado y/o aportado. Aparece en la hoja resumen del Word.</p>${docsUI()}</div>
   <div class="card"><h3>Imágenes</h3>${planoUI()}${fachadasUI()}</div>
   <div class="card"><h3>Firma del informe</h3><div class="grid2">${fl('firmaLugar','Lugar',{ph:(S.studio.tec||{}).pob||'Población'})}${fl('firmaFecha','Fecha',{type:'date'})}</div><p class="mut">Si dejas el lugar vacío se usa la población del técnico (Ajustes). Si dejas la fecha vacía se usa la del día en que generes el Word.</p></div>
   <div class="card"><h3>Documento Word</h3><label>Color de sombreado de las tablas y títulos</label><input type="color" data-t="o" data-k="color" value="${e.color||'#d9d9d9'}">
@@ -346,6 +357,9 @@ async function generar0(e,dirOk){
       .concat(otros.map(([k,v])=>row([cell(pp(k,{after:0}),a),cell(ce(''),b),cell(ce(''),c),cell(ce(String(v)),dd)])));
     kids.push(table(hdr.concat(body),nIt?[a,b,c,dd]:[a,b,c+dd]))}
   kv('DATOS URBANÍSTICOS',[['Tipo de suelo',e.clasif],['Planeamiento en vigor',e.planeamiento],['Ordenanza / zona',e.ordenanza],['Elementos protegidos',e.protegidos],['Terreno',e.terreno,true]]);
+  if((e.docs||[]).length){kids.push(title('DOCUMENTACIÓN'));const cw=[3300,1300,1300,W-5900],hd=(t,w)=>cell(pp(t,{b:true,c:fc,after:0,al:AL.CENTER}),w,{fill});
+    kids.push(table([row([cell(pp('Documento',{b:true,c:fc,after:0}),cw[0],{fill}),hd('Solicitado',cw[1]),hd('Aportado',cw[2]),cell(pp('Observaciones',{b:true,c:fc,after:0}),cw[3],{fill})]),
+      ...e.docs.map(x=>row([cell(pp(x.nombre,{after:0}),cw[0]),cell(pp(x.sol?'Sí':'–',{after:0,al:AL.CENTER}),cw[1]),cell(pp(x.apo?'Sí':'–',{after:0,al:AL.CENTER}),cw[2]),cell(pp(x.obs||'',{after:0}),cw[3])]))],cw))}
   kv('TÉCNICO COMPETENTE',[['Técnico',tc.nombre],['CIF/NIF',tc.nif],['Titulación',tc.titulacion],['Colegio oficial',[tc.colegio,tc.colegiado?'Nº '+tc.colegiado:''].filter(Boolean).join(' · ')],['Dirección',[tc.dir,[tc.cp,tc.pob].filter(Boolean).join(' '),tc.prov?'('+tc.prov+')':''].filter(Boolean).join(' - ')],['Teléfonos',[tc.tel,tc.movil].filter(Boolean).join(' · ')],['Email',tc.email]]);
   const altoPx=Math.round((+F.alto||9.5)*37.8);
   const imgRun=(im,maxW,maxH)=>{let w=maxW,h=w*im.h/im.w;if(h>maxH){h=maxH;w=h*im.w/im.h}return new d.ImageRun({data:b64(im.data),type:'jpg',transformation:{width:Math.round(w),height:Math.round(h)}})};
