@@ -41,7 +41,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='1.0',FECHA_V='12/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='1.1',FECHA_V='12/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE INSPECCIÓN IEE';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
@@ -332,13 +332,13 @@ async function generar0(e,dirOk){
   const bd={style:d.BorderStyle.SINGLE,size:4,color:'8C8C8C'},borders={top:bd,bottom:bd,left:bd,right:bd,insideHorizontal:bd,insideVertical:bd};
   const nb={style:d.BorderStyle.NONE,size:0,color:'FFFFFF'},noB={top:nb,bottom:nb,left:nb,right:nb,insideHorizontal:nb,insideVertical:nb};
   const tx=(t,x={})=>new d.TextRun({text:t,bold:x.b,size:x.s||sz,color:x.c,font});
-  const pp=(t,x={})=>String(t||'').split('\n').map(l=>new d.Paragraph({spacing:{after:x.after==null?60:x.after},alignment:x.al,children:[tx(l,x)]}));
+  const pp=(t,x={})=>String(t||'').split('\n').map(l=>new d.Paragraph({keepNext:x.kn||undefined,spacing:{after:x.after==null?60:x.after},alignment:x.al,children:[tx(l,x)]}));
   const cell=(kids,w,x={})=>new d.TableCell({width:{size:w,type:d.WidthType.DXA},columnSpan:x.span,shading:x.fill?{type:d.ShadingType.CLEAR,fill:x.fill,color:'auto'}:undefined,margins:{top:60,bottom:60,left:110,right:110},verticalAlign:x.va,children:kids});
   const row=cs=>new d.TableRow({cantSplit:true,children:cs});
   const table=(rows,cols,b)=>new d.Table({width:{size:W,type:d.WidthType.DXA},columnWidths:cols,borders:b||borders,rows});
   const title=(t,brk)=>new d.Paragraph({pageBreakBefore:!!brk,keepNext:true,spacing:{before:240,after:100},shading:{type:d.ShadingType.CLEAR,fill,color:'auto'},children:[tx(' '+t,{b:true,s:sz+2,c:fc})]});
   const kids=[];const c1=2700;
-  const kvRows=ps=>table(ps.map(([k,v,j])=>row([cell(pp(k,{b:true,c:fc,after:0}),c1,{fill}),cell(pp(v,{after:0,al:j?AL.JUSTIFIED:undefined}),W-c1)])),[c1,W-c1]);
+  const kvRows=(ps,keep)=>table(ps.map(([k,v,j],ix)=>{const kn=keep&&(keep==='all'||ix<ps.length-1);return row([cell(pp(k,{b:true,c:fc,after:0,kn}),c1,{fill}),cell(pp(v,{after:0,al:j?AL.JUSTIFIED:undefined,kn}),W-c1)])}),[c1,W-c1]);
   const kv=(titulo,pairs)=>{const ps=pairs.filter(p=>p[1]!==undefined&&p[1]!==null&&String(p[1]).trim()!=='');if(!ps.length)return;kids.push(title(titulo));kids.push(kvRows(ps))};
   const num=(v,u)=>String(v||'').trim()===''?'':String(v).replace('.',',')+(u?' '+u:'');
   const cab=[['EXPEDIENTE',e.nombre],['TITULAR / ENCARGANTE',e.titular]].filter(p=>p[1]);
@@ -382,13 +382,18 @@ async function generar0(e,dirOk){
     const nCom=items.filter(i=>i.cat==='comun').length;
     const res=[['Fecha/s de visita',fechas.map(fmtF).join(', ')],['Zonas comunes inspeccionadas',nCom?String(nCom):''],['Elementos privativos inspeccionados',R.total?R.total+' ('+inspTxt(e)+')':'']].filter(p=>p[1]);
     if(res.length)kids.push(kvRows(res));
+    const glist=[['ZONAS COMUNES',false],['ELEMENTOS PRIVATIVOS',true]].map(([lab,priv])=>[lab,priv,items.filter(i=>(i.cat!=='comun')===priv).map((i,k)=>[i,k]).sort((a,b)=>(a[0].fecha||'').localeCompare(b[0].fecha||'')||a[1]-b[1]).map(x=>x[0])]).filter(g=>g[2].length);
+    kids.push(title('ÍNDICE DE FICHAS DE INSPECCIÓN'));
+    const icw=[700,W-700-2900-1300,2900,1300],ih=(t,w,c)=>cell(pp(t,{b:true,c:fc,after:0,al:c?AL.CENTER:undefined}),w,{fill});
+    glist.forEach(([lab,priv,list])=>{
+      kids.push(new d.Paragraph({keepNext:true,spacing:{before:140,after:60},children:[tx(lab,{b:true})]}));
+      kids.push(table([row([ih('Nº',icw[0],1),ih(priv?'Tipo':'Zona',icw[1]),ih('Identificación',icw[2]),ih('Fecha',icw[3],1)]),
+        ...list.map((it,n)=>row([cell(pp(String(n+1),{after:0,al:AL.CENTER}),icw[0]),cell(pp(it.tipo||(priv?'Elemento privativo':'Zona común'),{after:0}),icw[1]),cell(pp(identStr(it),{after:0}),icw[2]),cell(pp(fmtF(it.fecha),{after:0,al:AL.CENTER}),icw[3])]))],icw))});
     const varios=(pred,flag,otr)=>pred?(flag?pred+' (predominante)'+(otr?'. Otros: '+otr:'. Varios tipos'):pred):(flag?'Varios tipos'+(otr?': '+otr:''):'');
-    [['ZONAS COMUNES',false],['ELEMENTOS PRIVATIVOS',true]].forEach(([lab,priv])=>{
-      const list=items.filter(i=>(i.cat!=='comun')===priv).map((i,k)=>[i,k]).sort((a,b)=>(a[0].fecha||'').localeCompare(b[0].fecha||'')||a[1]-b[1]).map(x=>x[0]);
-      if(!list.length)return;
-      kids.push(title(lab));
+    glist.forEach(([lab,priv,list],gi)=>{
+      kids.push(title(lab,gi===0));
       list.forEach((it,n)=>{
-        kids.push(new d.Paragraph({keepNext:true,spacing:{before:220,after:80},border:{bottom:{style:d.BorderStyle.SINGLE,size:8,color:fill,space:2}},children:[tx(`${n+1}. ${[it.tipo||(priv?'Elemento privativo':'Zona común'),identStr(it)].filter(Boolean).join(' · ')}`,{b:true,s:sz+1})]}));
+        kids.push(new d.Paragraph({keepNext:true,keepLines:true,spacing:{before:220,after:80},border:{bottom:{style:d.BorderStyle.SINGLE,size:8,color:fill,space:2}},children:[tx(`${n+1}. ${[it.tipo||(priv?'Elemento privativo':'Zona común'),identStr(it)].filter(Boolean).join(' · ')}`,{b:true,s:sz+1})]}));
         const aire=it.aire==='Sí'?['Sí',it.aireUds?it.aireUds+' ud.':'',it.aireTipo,it.aireUbic?'ud. exterior: '+it.aireUbic:''].filter(Boolean).join(' · '):(it.aire||'');
         const rows=[['Fecha',fmtF(it.fecha)]];
         if(esFach(it))rows.push(['Fachada que da a',it.fachUbic],['Orientación',it.fachOri]);
@@ -396,8 +401,10 @@ async function generar0(e,dirOk){
           rows.push(['Adaptado',it.ascAdap],['Cabina (ancho × fondo × altura)',med.some(Boolean)?med.map(v=>v||'—').join(' × ')+' cm':''],['Ancho de puerta',it.puertaAncho?it.puertaAncho+' cm':''],['Nº de paradas',it.ascParadas],['Capacidad',it.ascCapac])}
         if(priv)rows.push(['Estado',it.estado],['Suelo',it.suelo],['Carpintería exterior',varios(it.carp,it.carpVarios,it.carpOtros)],['Vidrio',varios(it.vidrio,it.vidrioVarios,it.vidrioOtros)],['Persianas',it.persiana],['ACS',it.acs],['Aire acondicionado',aire]);
         rows.push(['Observaciones',it.obs,true]);
-        kids.push(kvRows(rows.filter(p=>p[1]&&String(p[1]).trim()!=='')));
-        if((it.fotos||[]).length){kids.push(new d.Paragraph({spacing:{after:60},children:[]}));kids.push(grid(it.fotos,''))}
+        const nf=(it.fotos||[]).length;
+        kids.push(kvRows(rows.filter(p=>p[1]&&String(p[1]).trim()!==''),nf?'all':true));
+        if(nf){kids.push(new d.Paragraph({keepNext:true,spacing:{after:60},children:[]}));kids.push(grid(it.fotos,''))}
+        else kids.push(new d.Paragraph({spacing:{after:60},children:[]}));
       })})}
   const fp=(e.firmaFecha||hoy()).split('-'),lugar=(e.firmaLugar||'').trim()||(tc.pob||'').trim()||'__________';
   const kp=(t,x={})=>new d.Paragraph({keepNext:!x.last,keepLines:true,alignment:AL.CENTER,spacing:{before:x.before||0,after:x.after||0},children:[tx(t,x)]});
