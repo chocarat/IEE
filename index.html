@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='1.4',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='1.5',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE INSPECCIÓN IEE';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
@@ -87,12 +87,77 @@ const FT=()=>IT().fotos;
 const target=t=>t==='s'?S.studio:t==='t'?S.studio.tec:t==='f'?S.fmt:t==='i'?IT():I();
 function normE(e){e.docs=e.docs||[];e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.items=e.items||[];delete e.visitas;
   if(e.fachada){e.fachadas.push(Object.assign({},e.fachada,{pie:e.fachadaPie||''}));delete e.fachada;delete e.fachadaPie}
-  e.items.forEach(it=>{it.fotos=it.fotos||[]})}
+  e.items.forEach(it=>{it.fotos=it.fotos||[]});e.bandeja=e.bandeja||[]}
 function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};S.studio.tec=S.studio.tec||{};S.custom=S.custom||{comun:[],priv:[]};S.iees=S.iees||[];S.iees.forEach(normE)}
+function getF(ref){return ref==='x'?I().fachadas:IT().fotos}
+const locItem=()=>{const it=IT();return it?[it.tipo,it.planta,it.numero,it.letra].filter(Boolean).join('_'):''};
+const locRef=r=>r==='x'?'fachada':locItem();
+const bandejaBtn=r=>(I().bandeja||[]).length?`<button class="sec" style="margin-top:6px" onclick="abrirBandeja('${r}')">📥 Bandeja (${I().bandeja.length})</button>`:'';
+const kvDel=async k=>{const db=await dbp;return new Promise(r=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=()=>r()})};
+const pendIds=()=>{try{return JSON.parse(localStorage.getItem('iee_pf')||'[]')}catch(_){return[]}};
+const setPend=a=>localStorage.setItem('iee_pf',JSON.stringify(a));
+let avisoSinDir=false;
+function toast(t){let d=document.getElementById('toast');if(!d){d=document.createElement('div');d.id='toast';d.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;background:#222;color:#fff;padding:10px 14px;border-radius:8px;z-index:60;text-align:center;font-size:15px';document.body.appendChild(d)}d.textContent=t;d.style.display='block';clearTimeout(d._t);d._t=setTimeout(()=>{d.style.display='none'},3800)}
+const sanN=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,30);
+function nombreOrig(f,loc){const d=new Date(f.lastModified||Date.now()),p=n=>String(n).padStart(2,'0');const ext=((f.name||'').match(/\.(\w{2,5})$/)||[])[1]||(f.type||'image/jpeg').split('/')[1]||'jpg';const l=sanN(loc);return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${l?'_'+l:''}.${String(ext).toLowerCase()}`}
+async function dirFotos(exp){let d=DIR;const n=String(exp||'').trim().replace(/[\\/:*?"<>|]+/g,'_');if(S.fmt.subcarpeta&&n){d=await DIR.getDirectoryHandle(n,{create:true});return d.getDirectoryHandle('Fotos',{create:true})}return DIR.getDirectoryHandle('Fotos'+(n?'_'+n:''),{create:true})}
+async function escribirOrig(blob,name,exp){const d=await dirFotos(exp);let nm=name,i=1;const m=name.match(/^(.*)(\.\w+)$/);while(true){try{await d.getFileHandle(nm);nm=(m?m[1]:name)+'_'+(++i)+(m?m[2]:'')}catch(_){break}}
+  const fh=await d.getFileHandle(nm,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();return nm}
+async function guardarOriginales(files,e,loc,quiet){
+  if(S.fmt.guardarOrig===false||!files.length)return;
+  if(!DIR){if(!avisoSinDir){avisoSinDir=true;toast('Sin carpeta de guardado: no se guardan los originales')}return}
+  if(!quiet)toast('Guardando originales…');
+  const ok=await permisoDir();let n=0,p=0;
+  for(const f of files){const name=nombreOrig(f,loc);
+    try{if(!ok)throw 0;await escribirOrig(f,name,e.nombre);n++}
+    catch(_){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);try{await kvSet('pf:'+id,{blob:f,name,exp:e.nombre});setPend([...pendIds(),id]);p++}catch(__){}}}
+  if(p)toast(p+' original'+(p>1?'es':'')+' pendiente'+(p>1?'s':'')+': toca «Guardar ahora»');
+  else if(n&&!quiet)toast('✔ '+n+' original'+(n>1?'es':'')+' guardado'+(n>1?'s':'')+' en la carpeta')}
+async function volcarPendientes(){const ids=pendIds();if(!ids.length)return 0;if(!await permisoDir())return -1;let n=0;const rest=[];
+  for(const id of ids){try{const o=await kvGet('pf:'+id);if(o){await escribirOrig(o.blob,o.name,o.exp);n++}await kvDel('pf:'+id)}catch(_){rest.push(id)}}
+  setPend(rest);return n}
+async function btnPend(){const n=await volcarPendientes();if(n<0)alert('No se pudo obtener permiso para escribir en la carpeta.');else toast('✔ '+n+' original'+(n!==1?'es':'')+' guardado'+(n!==1?'s':'')+' en la carpeta');render()}
+function avisoPend(){const n=pendIds().length;return n?`<div class="card" style="border-left:5px solid #b3261e"><b>${n} foto${n>1?'s':''} original${n>1?'es':''} pendiente${n>1?'s':''} de guardar</b><p class="mut">Se guardarán en la carpeta del informe en cuanto concedas permiso.</p><button onclick="btnPend()">Guardar ahora</button></div>`:''}
+async function abrirRafaga(ref){
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){alert('Este navegador no permite usar la cámara dentro de la app. Usa Hacer foto o Galería.');return}
+  const e=I();const loc=locRef(ref);
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:4096},height:{ideal:3072}},audio:false})}
+  catch(er){alert('No se pudo abrir la cámara: '+(er.message||er));return}
+  const track=stream.getVideoTracks()[0];let ic=null;try{ic=new ImageCapture(track)}catch(_){}
+  const ov=document.createElement('div');ov.className='ann';ov.id='raf';
+  ov.innerHTML=`<video id="rafv" autoplay playsinline muted style="flex:1;min-height:0;width:100%;object-fit:contain;background:#000"></video><div class="tb" style="justify-content:space-between;padding:10px 14px"><span id="rafn" style="color:#fff;font-size:16px">0 fotos</span><button id="rafb" style="width:72px;height:72px;border-radius:50%;background:#fff;border:6px solid #c2611f;padding:0"></button><button class="sec" id="rafx">Terminar</button></div>`;
+  document.body.appendChild(ov);const v=ov.querySelector('#rafv');v.srcObject=stream;
+  let n=0,busy=false;const nuevas=[];
+  ov.querySelector('#rafx').onclick=()=>{if(busy)return;stream.getTracks().forEach(t=>t.stop());ov.remove();if(nuevas.length)abrirBandeja(ref,nuevas);else render()};
+  ov.querySelector('#rafb').onclick=async()=>{if(busy)return;busy=true;const b=ov.querySelector('#rafb');b.style.opacity='.4';
+    try{let blob=null;if(ic){try{blob=await ic.takePhoto()}catch(_){}}
+      if(!blob){const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.95))}
+      const f=new File([blob],'foto.jpg',{type:blob.type||'image/jpeg',lastModified:Date.now()});
+      await guardarOriginales([f],e,loc,true);
+      const r=await reduce(f,1600,'image/jpeg');const it={id:uid(),...r,pie:''};e.bandeja.push(it);nuevas.push(it.id);save();n++;
+      ov.querySelector('#rafn').textContent=n+(n===1?' foto':' fotos')}
+    catch(er){alert('Error al hacer la foto: '+(er.message||er))}
+    b.style.opacity='1';busy=false}}
+let TRAYREF=null;
+function abrirBandeja(ref,sel){
+  const e=I();TRAYREF=ref;const nuevas=new Set(sel||[]);const old=document.getElementById('tray');if(old)old.remove();
+  const ov=document.createElement('div');ov.id='tray';ov.className='ann';ov.style.cssText='background:#f2f4f7;display:block;overflow:auto;padding:12px 12px 90px';
+  ov.innerHTML=`<h3>Bandeja de fotos (${e.bandeja.length})</h3><p class="mut">Marca las fotos que quieras añadir a esta ficha. Los originales ya están guardados en la carpeta. Las que no uses quedan en la bandeja para otras fichas.</p>${e.bandeja.map(b=>`<label class="ph" style="display:flex;align-items:center"><input type="checkbox" data-id="${b.id}" style="width:28px;height:28px;flex:0 0 auto" ${nuevas.has(b.id)?'checked':''}><img src="${b.data}" style="width:130px"></label>`).join('')||'<p>La bandeja está vacía.</p>'}<div style="position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px;box-shadow:0 -2px 6px #0003"><button onclick="bandejaAdd()">Añadir marcadas a la ficha</button><button class="sec" onclick="bandejaQuitar()">Quitar marcadas</button><button class="sec" onclick="cerrarBandeja()">Cerrar</button></div>`;
+  document.body.appendChild(ov)}
+const bandejaSel=()=>[...document.querySelectorAll('#tray input[type=checkbox]:checked')].map(x=>x.dataset.id);
+function cerrarBandeja(){const t=document.getElementById('tray');if(t)t.remove();render()}
+function bandejaAdd(){const e=I(),ids=bandejaSel();if(!ids.length){toast('Marca alguna foto');return}const dest=getF(TRAYREF);
+  ids.forEach(id=>{const i=e.bandeja.findIndex(x=>x.id===id);if(i>=0){const r={...e.bandeja[i]};delete r.id;r.pie='';dest.push(r);e.bandeja.splice(i,1)}});
+  save();cerrarBandeja();toast('✔ '+ids.length+' foto'+(ids.length>1?'s':'')+' añadida'+(ids.length>1?'s':'')+' a la ficha')}
+function bandejaQuitar(){const e=I(),ids=bandejaSel();if(!ids.length){toast('Marca alguna foto');return}
+  if(!confirm('¿Quitar '+ids.length+' foto(s) de la bandeja? Los originales siguen en la carpeta.'))return;
+  e.bandeja=e.bandeja.filter(x=>!ids.includes(x.id));save();abrirBandeja(TRAYREF)}
+
 function abrirGuia(){window.open('guia.pdf','_blank')}
 function go(name,id,item){view={name,id,item};render();scrollTo(0,0)}
 function render(){
-  $('#app').innerHTML=({home:vHome,iee:vIEE,items:vItems,item:vItem,ajustes:vAjustes,acerca:vAcerca})[view.name]();
+  $('#app').innerHTML=avisoPend()+({home:vHome,iee:vIEE,items:vItems,item:vItem,ajustes:vAjustes,acerca:vAcerca})[view.name]();
   $('#tt').textContent=({home:'IEE',iee:'Datos del edificio',items:'Inspección',item:'Hoja de inspección',ajustes:'Ajustes',acerca:'Acerca de'})[view.name];
   document.querySelectorAll('[data-k]').forEach(el=>{const h=()=>{const o=target(el.dataset.t);o[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;save()};el.oninput=h;el.onchange=()=>{h();if(el.dataset.rr)render()}});
 }
@@ -110,7 +175,7 @@ const ta=(k,l)=>`<label>${l}</label><textarea id="ta_${k}" data-t="o" data-k="${
 const dist=(g,r)=>{const e=I();return `<div class="row"><b style="flex:0 0 96px">${g[0].replace(' (plazas)','')}</b><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${g[1]}" value="${esc(e[g[1]])}" placeholder="Nº"><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${g[2]}" value="${esc(e[g[2]])}" placeholder="m² medios"><span class="mut" style="flex:0 0 74px;text-align:right">Insp.: <b>${r[g[1]]}</b></span></div>`};
 const btnFile=(txt,extra,fn)=>`<label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px;margin-top:6px">${txt}<input type="file" accept="image/*" ${extra} hidden onchange="${fn}"></label>`;
 function planoUI(){const e=I(),im=e.plano;return `<div style="margin:8px 0"><b>Plano de situación (captura de Catastro, etc.)</b>${im?`<img src="${im.data}" style="max-width:100%;max-height:220px;display:block;margin:6px 0;border-radius:6px"><input type="text" data-t="o" data-k="planoPie" value="${esc(e.planoPie)}" placeholder="Pie de imagen"><button class="red" onclick="delImg('plano')">✕ Quitar</button>`:''}<div>${btnFile('🖼 '+(im?'Cambiar':'Añadir'),'',"setImg('plano',this)")}</div></div>`}
-function fachadasUI(){const e=I();return `<div style="margin:12px 0 0;padding-top:10px;border-top:1px solid #eee"><b>Fotografías (fachadas, etc.)</b>${e.fachadas.map((im,i)=>`<div class="ph"><img src="${im.data}"><div class="f"><input type="text" id="pief${i}" value="${esc(im.pie)}" placeholder="Pie (p. ej. Fachada principal)" oninput="I().fachadas[${i}].pie=this.value;save()"><button class="sec" onclick="dictar('pief${i}')">🎤 Dictar pie</button><button class="red" onclick="delFach(${i})">✕ Quitar</button></div></div>`).join('')}<div>${btnFile('🖼 Añadir fotos','multiple',"addFach(this)")}</div></div>`}
+function fachadasUI(){const e=I();return `<div style="margin:12px 0 0;padding-top:10px;border-top:1px solid #eee"><b>Fotografías (fachadas, etc.)</b>${e.fachadas.map((im,i)=>`<div class="ph"><img src="${im.data}"><div class="f"><input type="text" id="pief${i}" value="${esc(im.pie)}" placeholder="Pie (p. ej. Fachada principal)" oninput="I().fachadas[${i}].pie=this.value;save()"><button class="sec" onclick="dictar('pief${i}')">🎤 Dictar pie</button><button class="red" onclick="delFach(${i})">✕ Quitar</button></div></div>`).join('')}<div>${btnFile('🖼 Añadir fotos','multiple',"addFach(this)")}<button style="margin-top:6px" onclick="abrirRafaga('x')">📸 Ráfaga</button>${bandejaBtn('x')}</div></div>`}
 const DOCP=['Titularidad','Datos del presidente','Datos de la comunidad de propietarios','Certificación catastral','ITE/IEE/Inspecciones previas','Libro del edificio','CEE previo','Boletines de instalaciones','Documentación del ascensor','Licencias','Registro de obras previas'];
 const DOCX=['Planos / proyecto','Facturas','Contratos','Actas de la comunidad','Seguro del edificio','Requerimientos'];
 function docsUI(){const e=I(),ya=new Set(e.docs.map(x=>x.nombre.toLowerCase()));
@@ -198,10 +263,11 @@ function vItem(){const e=I(),it=IT(),p=it.cat!=='comun',sx={src:it,t:'i'};
   <div class="card"><h3>Fotos (${it.fotos.length})</h3>
   <label style="display:inline-block;background:#c2611f;color:#fff;padding:11px 14px;border-radius:8px">📷 Hacer foto<input type="file" accept="image/*" capture="environment" hidden onchange="addFotos(this)"></label>
   <label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px">🖼 Galería<input type="file" accept="image/*" multiple hidden onchange="addFotos(this)"></label>
+  <button style="margin-top:6px" onclick="abrirRafaga('i')">📸 Ráfaga</button>${bandejaBtn('i')}
   ${it.fotos.map((f,i)=>`<div class="ph"><img src="${f.data}"><div class="f"><input type="text" id="pie${i}" placeholder="Pie de foto" value="${esc(f.pie)}" oninput="FT()[${i}].pie=this.value;save()"><button class="sec" onclick="dictar('pie${i}')">🎤 Dictar pie</button>
   <button onclick="editFoto(${i})">✏ Marcar</button>${f.orig?`<button class="sec" onclick="restFoto(${i})">↺ Original</button>`:''}<button class="sec" onclick="moveFoto(${i},-1)">↑</button><button class="sec" onclick="moveFoto(${i},1)">↓</button><button class="red" onclick="delFoto(${i})">✕</button></div></div>`).join('')}</div>
   <div class="bar"><button class="big" onclick="go('items','${e.id}')">✔ Hecho</button></div>`}
-async function addFotos(inp){try{for(const f of inp.files){const r=await reduce(f,1600,'image/jpeg');FT().push({...r,pie:''})}}catch(e){alert('Error con la foto: '+e.message)}inp.value='';save();render()}
+async function addFotos(inp){try{const fl=[...inp.files];await guardarOriginales(fl,I(),locItem());for(const f of fl){const r=await reduce(f,1600,'image/jpeg');FT().push({...r,pie:''})}}catch(e){alert('Error con la foto: '+e.message)}inp.value='';save();render()}
 function delFoto(i){FT().splice(i,1);save();render()}
 function moveFoto(i,d){const f=FT(),j=i+d;if(j<0||j>=f.length)return;[f[i],f[j]]=[f[j],f[i]];save();render()}
 function editFoto(i){
@@ -261,7 +327,8 @@ function vAjustes(){const s=S.studio,t=s.tec,f=S.fmt;
   <label>Alto máximo de cada foto (cm)</label><input type="number" step="0.5" min="4" max="22" data-t="f" data-k="alto" value="${esc(f.alto)}"></div>
   <div class="card"><h3>Carpeta de guardado</h3>${hasDir?`<p class="mut">${DIR?'Carpeta actual: <b>'+esc(DIR.name)+'</b>. Los Word se guardan aquí automáticamente.':'Sin carpeta elegida: los Word se descargan.'}</p>
   <button onclick="elegirCarpeta()">📁 ${DIR?'Cambiar carpeta':'Elegir o crear carpeta'}</button>${DIR?'<button class="sec" onclick="quitarCarpeta()">Quitar</button>':''}
-  <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="subcarpeta" ${f.subcarpeta?'checked':''}>Crear una subcarpeta por IEE (nombre del expediente)</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se descargan.</p>'}</div>
+  <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="subcarpeta" ${f.subcarpeta?'checked':''}>Crear una subcarpeta por IEE (nombre del expediente)</label>
+  <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="guardarOrig" ${f.guardarOrig!==false?'checked':''}>Guardar también las fotos originales (alta resolución) en la subcarpeta «Fotos»</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se descargan.</p>'}</div>
   <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «iee-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso. Última: '+esc(localStorage.getItem('iee_ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
   <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
 function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>IEE · Toma de datos</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
@@ -275,7 +342,7 @@ function delIEE(){if(confirm('¿Borrar este IEE y todos sus datos?')){S.iees=S.i
 async function reduce(file,max,type){const b=await createImageBitmap(file);const k=Math.min(1,max/Math.max(b.width,b.height));const w=Math.round(b.width*k),h=Math.round(b.height*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,0,0,w,h);return{data:c.toDataURL(type,.85),w,h}}
 async function setImg(k,inp){const f=inp.files[0];if(!f)return;try{const r=await reduce(f,1800,'image/jpeg');I()[k]=r;save();render()}catch(e){alert('Error con la imagen: '+e.message)}inp.value=''}
 function delImg(k){delete I()[k];save();render()}
-async function addFach(inp){try{for(const f of inp.files){const r=await reduce(f,1600,'image/jpeg');r.pie='';I().fachadas.push(r)}}catch(e){alert('Error con la imagen: '+e.message)}inp.value='';save();render()}
+async function addFach(inp){try{const fl=[...inp.files];await guardarOriginales(fl,I(),'fachada');for(const f of fl){const r=await reduce(f,1600,'image/jpeg');r.pie='';I().fachadas.push(r)}}catch(e){alert('Error con la imagen: '+e.message)}inp.value='';save();render()}
 function delFach(i){I().fachadas.splice(i,1);save();render()}
 async function setLogo(inp){const f=inp.files[0];if(!f)return;const r=await reduce(f,500,'image/png');S.studio.logo=r.data;S.studio.lw=r.w;S.studio.lh=r.h;save();render()}
 async function addLogos(inp){try{for(const f of inp.files){const r=await reduce(f,500,'image/png');I().logos.push(r)}}catch(e){alert('Error con el logo: '+e.message)}inp.value='';save();render()}
@@ -443,6 +510,7 @@ async function generar0(e,dirOk){
   const doc=new d.Document({styles:{default:{document:{run:{font,size:sz}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1417,right:1417,header:400,footer:400}}},headers:{default:hOther(),first:hFirst()},footers:{default:foot(),first:foot()},children:kids}]});
   const blob=await d.Packer.toBlob(doc);
   const name=`IEE_${(e.nombre||'edificio').replace(/[^\w.-]+/g,'_')}.docx`;
+  if(DIR&&dirOk){try{await volcarPendientes()}catch(_){}}
   if(DIR&&dirOk){try{const ruta=await guardarEnCarpeta(blob,name,e);await autoCopia(true);alert('✔ Guardado en: '+ruta);return}catch(er){alert('No se pudo guardar en la carpeta ('+(er.message||er)+'). Se descargará.')}}
   dl(blob,name)}
 window.addEventListener('unhandledrejection',e=>alert('Error: '+(e.reason&&e.reason.message||e.reason)));
