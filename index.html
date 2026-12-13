@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='1.5',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='1.6',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE INSPECCIÓN IEE';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
@@ -80,14 +80,14 @@ let S,view={name:'home'},T;
 const dbp=new Promise((res,rej)=>{const r=indexedDB.open('iee',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const kvGet=async k=>{const db=await dbp;return new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result)})};
 const kvSet=async(k,v)=>{const db=await dbp;return new Promise(r=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r()})};
-const save=()=>{clearTimeout(T);T=setTimeout(async()=>{await kvSet('state',S);autoCopia()},300)};
+const save=()=>{xTouch();clearTimeout(T);T=setTimeout(async()=>{await kvSet('state',S);autoCopia()},300);xSoon()};
 const I=()=>S.iees.find(x=>x.id===view.id);
 const IT=()=>I().items.find(x=>x.id===view.item);
 const FT=()=>IT().fotos;
 const target=t=>t==='s'?S.studio:t==='t'?S.studio.tec:t==='f'?S.fmt:t==='i'?IT():I();
 function normE(e){e.docs=e.docs||[];e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.items=e.items||[];delete e.visitas;
   if(e.fachada){e.fachadas.push(Object.assign({},e.fachada,{pie:e.fachadaPie||''}));delete e.fachada;delete e.fachadaPie}
-  e.items.forEach(it=>{it.fotos=it.fotos||[]});e.bandeja=e.bandeja||[]}
+  e.items.forEach(it=>{it.fotos=it.fotos||[]});e.bandeja=e.bandeja||[];e.mod=e.mod||0}
 function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};S.studio.tec=S.studio.tec||{};S.custom=S.custom||{comun:[],priv:[]};S.iees=S.iees||[];S.iees.forEach(normE)}
 function getF(ref){return ref==='x'?I().fachadas:IT().fotos}
 const locItem=()=>{const it=IT();return it?[it.tipo,it.planta,it.numero,it.letra].filter(Boolean).join('_'):''};
@@ -154,6 +154,37 @@ function bandejaQuitar(){const e=I(),ids=bandejaSel();if(!ids.length){toast('Mar
   if(!confirm('¿Quitar '+ids.length+' foto(s) de la bandeja? Los originales siguen en la carpeta.'))return;
   e.bandeja=e.bandeja.filter(x=>!ids.includes(x.id));save();abrirBandeja(TRAYREF)}
 
+
+const XDIR='Intercambio';let XT=null,xBusy=false;
+const xName=e=>'iee-'+e.id+'.json';
+const xDir=()=>DIR.getDirectoryHandle(XDIR,{create:true});
+const xOn=()=>!!DIR&&S.fmt.intercambio!==false;
+const xPerm=async()=>{try{return (await DIR.queryPermission({mode:'readwrite'}))==='granted'}catch(_){return false}};
+function xTouch(){if(!['iee','items','item'].includes(view.name))return;const e=S.iees.find(x=>x.id===view.id);if(e)e.mod=Date.now()}
+async function xWriteObra(e){if(!e.mod)e.mod=Date.now();const d=await xDir();const fh=await d.getFileHandle(xName(e),{create:true});const w=await fh.createWritable();await w.write(JSON.stringify({tipo:'iee',version:2,iee:e}));await w.close()}
+async function xWriteCur(){if(!xOn()||xBusy)return;try{if(!await xPerm())return;const e=S.iees.find(x=>x.id===view.id);if(e&&e.mod&&['iee','items','item'].includes(view.name))await xWriteObra(e)}catch(_){}}
+function xSoon(){clearTimeout(XT);XT=setTimeout(xWriteCur,5000)}
+async function sincronizar(silent){
+  if(!DIR){if(!silent)alert('Elige primero la carpeta de guardado en Ajustes.');return}
+  if(xBusy)return;
+  if(silent){if(!await xPerm())return}else if(!await permisoDir()){alert('No se pudo obtener permiso para la carpeta.');return}
+  xBusy=true;let nu=0,ac=0,su=0,ig=0;
+  try{const d=await xDir();const seen=new Set();
+    for await(const [n,h] of d.entries()){if(h.kind!=='file'||!/^iee-.+\.json$/.test(n))continue;
+      try{const o=JSON.parse(await(await h.getFile()).text());const r=o.iee;if(!r||!r.id)continue;seen.add(r.id);
+        const i=S.iees.findIndex(x=>x.id===r.id);
+        if(i<0){S.iees.push(r);nu++}
+        else{const l=S.iees[i],rm=r.mod||0,lm=l.mod||0;
+          if(rm>lm){S.iees[i]=r;ac++}
+          else if(rm<lm){await xWriteObra(l);su++}
+          else ig++}}catch(_){}}
+    for(const e of S.iees)if(!seen.has(e.id)){await xWriteObra(e);su++}
+    norm();await kvSet('state',S);
+    if(nu||ac||!silent){render();toast('🔄 Sincronizado · nuevos: '+nu+' · actualizados desde la carpeta: '+ac+' · enviados a la carpeta: '+su+' · sin cambios: '+ig)}}
+  catch(e){if(!silent)alert('Error al sincronizar: '+(e.message||e))}
+  xBusy=false}
+async function xBorrar(id){if(!xOn())return;try{if(!await xPerm())return;const d=await xDir();await d.removeEntry('iee-'+id+'.json')}catch(_){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(XT);xWriteCur()}else sincronizar(true)});
 function abrirGuia(){window.open('guia.pdf','_blank')}
 function go(name,id,item){view={name,id,item};render();scrollTo(0,0)}
 function render(){
@@ -164,7 +195,7 @@ function render(){
 const dirCorta=e=>[[e.tipoVia,e.via].filter(Boolean).join(' '),e.numero].filter(Boolean).join(', ');
 const dirLarga=e=>{const a=dirCorta(e)+(e.piso?' ('+e.piso+')':'');const b=[e.cp,e.poblacion].filter(Boolean).join(' ')+(e.provincia?' ('+e.provincia+')':'');return [a,b].filter(Boolean).join(' - ')};
 function vHome(){
-  let h='<button class="big" onclick="nuevoIEE()">+ IEE</button><label style="display:block;text-align:center;background:#e3e8ef;color:#c2611f;padding:13px;border-radius:8px;margin:4px 0">📥 Importar IEE desde archivo<input type="file" accept=".json,application/json" multiple hidden onchange="importarIEE(this)"></label><div style="height:12px"></div>';
+  let h='<button class="big" onclick="nuevoIEE()">+ IEE</button><label style="display:block;text-align:center;background:#e3e8ef;color:#c2611f;padding:13px;border-radius:8px;margin:4px 0">📥 Importar IEE desde archivo<input type="file" accept=".json,application/json" multiple hidden onchange="importarIEE(this)"></label>'+(DIR&&S.fmt.intercambio!==false?'<button class="sec" style="width:100%;padding:13px;margin:4px 0" onclick="sincronizar()">🔄 Sincronizar con la carpeta</button>':'')+'<div style="height:12px"></div>';
   if(!S.iees.length)h+='<p class="mut">Crea tu primer IEE y revisa antes los Ajustes (⚙): estudio, técnico, logo y formato.</p>';
   S.iees.forEach(e=>{
     h+=`<div class="card" style="border-left:8px solid ${e.color||'#d9d9d9'}"><h3>${esc(e.nombre)||'(sin nombre)'}</h3><div class="mut">${esc(dirLarga(e))}</div><div class="mut">${esc(e.titular)}</div>
@@ -328,7 +359,8 @@ function vAjustes(){const s=S.studio,t=s.tec,f=S.fmt;
   <div class="card"><h3>Carpeta de guardado</h3>${hasDir?`<p class="mut">${DIR?'Carpeta actual: <b>'+esc(DIR.name)+'</b>. Los Word se guardan aquí automáticamente.':'Sin carpeta elegida: los Word se descargan.'}</p>
   <button onclick="elegirCarpeta()">📁 ${DIR?'Cambiar carpeta':'Elegir o crear carpeta'}</button>${DIR?'<button class="sec" onclick="quitarCarpeta()">Quitar</button>':''}
   <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="subcarpeta" ${f.subcarpeta?'checked':''}>Crear una subcarpeta por IEE (nombre del expediente)</label>
-  <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="guardarOrig" ${f.guardarOrig!==false?'checked':''}>Guardar también las fotos originales (alta resolución) en la subcarpeta «Fotos»</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se descargan.</p>'}</div>
+  <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="guardarOrig" ${f.guardarOrig!==false?'checked':''}>Guardar también las fotos originales (alta resolución) en la subcarpeta «Fotos»</label>
+  <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="intercambio" ${f.intercambio!==false?'checked':''}>Intercambio de IEE con la carpeta (subcarpeta «Intercambio») para compartirlos con otros dispositivos</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se descargan.</p>'}</div>
   <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «iee-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso. Última: '+esc(localStorage.getItem('iee_ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
   <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
 function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>IEE · Toma de datos</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
@@ -337,8 +369,8 @@ function vAcerca(){return `<div class="card" style="text-align:center"><img src=
   <p class="mut">Los datos se guardan únicamente en este dispositivo (navegador). No se envían a ningún servidor. Haz copias con Exportar JSON en Ajustes.</p></div>
   <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT.</p><h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word. Los logos que añada cada usuario son propiedad de sus titulares.</p></div>
   <button class="sec" onclick="go('ajustes')">Volver</button>`}
-function nuevoIEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],items:[],fachadas:[],unico:L.unico[0],comparte:L.comparte[0]};S.iees.push(e);save();go('iee',e.id)}
-function delIEE(){if(confirm('¿Borrar este IEE y todos sus datos?')){S.iees=S.iees.filter(o=>o.id!==view.id);save();go('home')}}
+function nuevoIEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],items:[],fachadas:[],unico:L.unico[0],comparte:L.comparte[0],mod:Date.now()};S.iees.push(e);save();go('iee',e.id)}
+function delIEE(){if(confirm('¿Borrar este IEE y todos sus datos?\n\nSe borrará también su archivo de la carpeta Intercambio. Si lo tienes en otro dispositivo, bórralo allí también para que no vuelva a aparecer.')){const id=view.id;S.iees=S.iees.filter(o=>o.id!==id);xBorrar(id);save();go('home')}}
 async function reduce(file,max,type){const b=await createImageBitmap(file);const k=Math.min(1,max/Math.max(b.width,b.height));const w=Math.round(b.width*k),h=Math.round(b.height*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,0,0,w,h);return{data:c.toDataURL(type,.85),w,h}}
 async function setImg(k,inp){const f=inp.files[0];if(!f)return;try{const r=await reduce(f,1800,'image/jpeg');I()[k]=r;save();render()}catch(e){alert('Error con la imagen: '+e.message)}inp.value=''}
 function delImg(k){delete I()[k];save();render()}
@@ -514,6 +546,6 @@ async function generar0(e,dirOk){
   if(DIR&&dirOk){try{const ruta=await guardarEnCarpeta(blob,name,e);await autoCopia(true);alert('✔ Guardado en: '+ruta);return}catch(er){alert('No se pudo guardar en la carpeta ('+(er.message||er)+'). Se descargará.')}}
   dl(blob,name)}
 window.addEventListener('unhandledrejection',e=>alert('Error: '+(e.reason&&e.reason.message||e.reason)));
-(async()=>{try{DIR=await kvGet('dir')||null}catch(_){DIR=null}S=await kvGet('state')||{studio:{nombre:'',lineas:'',firmante:'',logo:null,tec:{}},iees:[]};norm();render();
+(async()=>{try{DIR=await kvGet('dir')||null}catch(_){DIR=null}S=await kvGet('state')||{studio:{nombre:'',lineas:'',firmante:'',logo:null,tec:{}},iees:[]};norm();render();sincronizar(true);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')})();
 </script></body></html>
