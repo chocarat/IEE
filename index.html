@@ -225,7 +225,8 @@ function planoUI(){const e=I(),im=e.plano;return `<div style="margin:8px 0"><b>P
 // ===== Huecos de fachada (datos para el CEE) =====
 const HL={tipo:['Ventana','Puerta balconera','Puerta de entrada','Puerta exterior','Lucernario','Escaparate'],marco:['Metálico sin rotura de puente térmico','Metálico con rotura de puente térmico','PVC','Madera','Mixto'],vidrio:['Simple','Doble acristalamiento','Doble bajo emisivo','Otro'],pers:['No tiene','Persiana con cajón','Persiana sin cajón','Contraventana','Toldo / otra protección'],fach:['Fachada principal','Fachada posterior','Fachada lateral derecha','Fachada lateral izquierda','Patio interior','Medianera'],or:['N','NE','E','SE','S','SO','O','NO']};
 const m2f=v=>(Math.round(v*100)/100).toFixed(2).replace('.',',');
-const huSup=h=>{const w=parseFloat(String(h.w).replace(',','.')),a=parseFloat(String(h.h).replace(',','.')),n=h.n===''||h.n==null?1:parseFloat(String(h.n).replace(',','.'));return (w>0&&a>0&&n>0)?w*a*n/10000:0};
+const huCm=v=>{let x=parseFloat(String(v==null?'':v).replace(',','.'));if(!(x>0))return 0;return x<10?x*100:x};
+const huSup=h=>{const w=huCm(h.w),a=huCm(h.h),n=h.n===''||h.n==null?1:parseFloat(String(h.n).replace(',','.'));return (w>0&&a>0&&n>0)?w*a*n/10000:0};
 const huN=h=>{const n=h.n===''||h.n==null?1:parseFloat(String(h.n).replace(',','.'));return n>0?n:0};
 function huecosRes(e){const hs=e.huecos||[],F=[],map={};let tot=0,nt=0;
   hs.forEach(h=>{const k=(h.fach||'').trim().toLowerCase()||'(sin fachada)';if(!map[k]){map[k]={nombre:(h.fach||'').trim()||'Sin fachada',or:'',sup:0,n:0};F.push(map[k])}
@@ -522,7 +523,7 @@ async function generar0(e,dirOk){
     const cw=[1500,620,1450,1150,620,950],cwl=W-cw.reduce((a,b)=>a+b,0),sm=sz-2,hh=(t,w,c)=>cell(pp(t,{b:true,c:fc,after:0,s:sm,al:c?AL.CENTER:undefined}),w,{fill}),cc=(t,w,c)=>cell(pp(t,{after:0,s:sm,al:c?AL.CENTER:undefined}),w);
     kids.push(table([row([hh('Fachada',cw[0]),hh('Or.',cw[1],1),hh('Tipo',cw[2]),hh('Ancho × alto (cm)',cw[3],1),hh('Uds.',cw[4],1),hh('Sup. (m²)',cw[5],1),hh('Carpintería y vidrio',cwl)]),
       ...hs.map(h=>{const car=[h.marco,h.vidrio,h.pers].filter(Boolean).join(' · ');const ot=h.otros?'\n(+ otros distintos'+(h.obs?': '+h.obs:'')+')':'';
-        return row([cc(h.fach||'',cw[0]),cc(h.or||'',cw[1],1),cc(h.tipo||'',cw[2]),cc((h.w&&h.h)?String(h.w).replace('.',',')+' × '+String(h.h).replace('.',','):'',cw[3],1),cc(String(huN(h)),cw[4],1),cc(huSup(h)?m2f(huSup(h)):'',cw[5],1),cc(car+ot,cwl)])})],[...cw,cwl]));
+        return row([cc(h.fach||'',cw[0]),cc(h.or||'',cw[1],1),cc(h.tipo||'',cw[2]),cc((huCm(h.w)&&huCm(h.h))?String(Math.round(huCm(h.w)*10)/10).replace('.',',')+' × '+String(Math.round(huCm(h.h)*10)/10).replace('.',','):'',cw[3],1),cc(String(huN(h)),cw[4],1),cc(huSup(h)?m2f(huSup(h)):'',cw[5],1),cc(car+ot,cwl)])})],[...cw,cwl]));
     kids.push(new d.Paragraph({keepNext:true,spacing:{before:200,after:60},children:[tx('Superficie total de huecos por fachada',{b:true})]}));
     const a1=W-1100-1500-1800,rows2=r.F.map(f=>row([cc(f.nombre,a1),cc(f.or||'',1100,1),cc(String(f.n),1500,1),cc(m2f(f.sup),1800,1)]));
     rows2.push(row([cell(pp('TOTAL',{b:true,after:0,s:sm}),a1),cc('',1100),cell(pp(String(r.nt),{b:true,after:0,s:sm,al:AL.CENTER}),1500),cell(pp(m2f(r.tot),{b:true,after:0,s:sm,al:AL.CENTER}),1800)]));
