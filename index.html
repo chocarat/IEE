@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='2.1',FECHA_V='15/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='2.2',FECHA_V='16/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE INSPECCIÓN IEE';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
@@ -101,7 +101,7 @@ const I=()=>S.iees.find(x=>x.id===view.id);
 const IT=()=>I().items.find(x=>x.id===view.item);
 const FT=()=>IT().fotos;
 const target=t=>t==='s'?S.studio:t==='t'?S.studio.tec:t==='f'?S.fmt:t==='i'?IT():I();
-function normE(e){e.docs=e.docs||[];e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.items=e.items||[];delete e.visitas;
+function normE(e){e.docs=e.docs||[];e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.huecos=e.huecos||[];e.items=e.items||[];delete e.visitas;
   if(e.fachada){e.fachadas.push(Object.assign({},e.fachada,{pie:e.fachadaPie||''}));delete e.fachada;delete e.fachadaPie}
   e.items.forEach(it=>{it.fotos=it.fotos||[]});e.mod=e.mod||0}
 function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};S.studio.tec=S.studio.tec||{};S.custom=S.custom||{comun:[],priv:[]};S.iees=S.iees||[];S.iees.forEach(e=>{if(!e.stub)normE(e)})}
@@ -221,6 +221,38 @@ const ta=(k,l)=>`<label>${l}</label><textarea id="ta_${k}" data-t="o" data-k="${
 const dist=(g,r)=>{const e=I();return `<div class="row"><b style="flex:0 0 96px">${g[0].replace(' (plazas)','')}</b><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${g[1]}" value="${esc(e[g[1]])}" placeholder="Nº"><input type="number" inputmode="decimal" step="any" data-t="o" data-k="${g[2]}" value="${esc(e[g[2]])}" placeholder="m² medios"><span class="mut" style="flex:0 0 74px;text-align:right">Insp.: <b>${r[g[1]]}</b></span></div>`};
 const btnFile=(txt,extra,fn)=>`<label style="display:inline-block;background:#e3e8ef;color:#c2611f;padding:11px 14px;border-radius:8px;margin-top:6px">${txt}<input type="file" accept="image/*" ${extra} hidden onchange="${fn}"></label>`;
 function planoUI(){const e=I(),im=e.plano;return `<div style="margin:8px 0"><b>Plano de situación (captura de Catastro, etc.)</b>${im?`<img src="${im.data}" style="max-width:100%;max-height:220px;display:block;margin:6px 0;border-radius:6px"><input type="text" data-t="o" data-k="planoPie" value="${esc(e.planoPie)}" placeholder="Pie de imagen"><button class="red" onclick="delImg('plano')">✕ Quitar</button>`:''}<div>${btnFile('🖼 '+(im?'Cambiar':'Añadir'),'',"setImg('plano',this)")}</div></div>`}
+
+// ===== Huecos de fachada (datos para el CEE) =====
+const HL={tipo:['Ventana','Puerta balconera','Puerta de entrada','Puerta exterior','Lucernario','Escaparate'],marco:['Metálico sin rotura de puente térmico','Metálico con rotura de puente térmico','PVC','Madera','Mixto'],vidrio:['Simple','Doble acristalamiento','Doble bajo emisivo','Otro'],pers:['No tiene','Persiana con cajón','Persiana sin cajón','Contraventana','Toldo / otra protección'],fach:['Fachada principal','Fachada posterior','Fachada lateral derecha','Fachada lateral izquierda','Patio interior','Medianera'],or:['N','NE','E','SE','S','SO','O','NO']};
+const m2f=v=>(Math.round(v*100)/100).toFixed(2).replace('.',',');
+const huSup=h=>{const w=parseFloat(String(h.w).replace(',','.')),a=parseFloat(String(h.h).replace(',','.')),n=h.n===''||h.n==null?1:parseFloat(String(h.n).replace(',','.'));return (w>0&&a>0&&n>0)?w*a*n/10000:0};
+const huN=h=>{const n=h.n===''||h.n==null?1:parseFloat(String(h.n).replace(',','.'));return n>0?n:0};
+function huecosRes(e){const hs=e.huecos||[],F=[],map={};let tot=0,nt=0;
+  hs.forEach(h=>{const k=(h.fach||'').trim().toLowerCase()||'(sin fachada)';if(!map[k]){map[k]={nombre:(h.fach||'').trim()||'Sin fachada',or:'',sup:0,n:0};F.push(map[k])}
+    const f=map[k];if(h.or&&!f.or)f.or=h.or;const s=huSup(h);f.sup+=s;f.n+=huN(h);tot+=s;nt+=huN(h)});
+  const O={};F.forEach(f=>{const o=f.or||'Sin orientación';O[o]=(O[o]||0)+f.sup});
+  return {F,O,tot,nt}}
+function huecosTotUI(){const e=I(),r=huecosRes(e);if(!r.F.length)return '';
+  return `<div class="sub">Superficie de huecos por fachada</div>${r.F.map(f=>`<div class="row" style="justify-content:space-between"><span>${esc(f.nombre)}${f.or?' ('+f.or+')':''} · ${f.n} uds.</span><b>${m2f(f.sup)} m²</b></div>`).join('')}<div class="row" style="justify-content:space-between;border-top:1px solid #ddd;margin-top:4px;padding-top:4px"><b>Total</b><b>${m2f(r.tot)} m²</b></div>`}
+function huecosTot(){const el=document.getElementById('huTot');if(el)el.innerHTML=huecosTotUI()}
+function huF(i,k,l,o={}){const h=I().huecos[i];return `<div><label>${l}</label><input type="${o.type||'text'}" ${o.type==='number'?'step="any" inputmode="decimal"':''} value="${esc(h[k])}" ${o.list?`list="hl_${o.list}"`:''} ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${o.ch?`onchange="${o.ch}"`:''} oninput="I().huecos[${i}].${k}=this.value;save();huecosTot()"></div>`}
+function huecosUI(){const e=I(),hs=e.huecos,nf=[...new Set(hs.map(h=>(h.fach||'').trim()).filter(Boolean))],fl2=[...new Set([...nf,...HL.fach])];
+  return `<p class="mut">Anota los huecos por fachada, solo los tipos representativos (un edificio repite muchos). Con ellos se calcula la superficie de huecos por fachada y orientación, que pide el CEE y la IEE. Si hay otros distintos, márcalo en la ficha del tipo.</p>
+  ${['tipo','marco','vidrio','pers','or'].map(k=>`<datalist id="hl_${k}">${HL[k].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('')}<datalist id="hl_fach">${fl2.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
+  ${hs.map((h,i)=>`<div class="card" style="padding:8px"><b>Hueco ${i+1}${h.fach?' · '+esc(h.fach):''}</b>
+  <div class="grid2">${huF(i,'fach','Fachada',{list:'fach',ch:`huFach(${i})`})}${huF(i,'or','Orientación',{list:'or'})}</div>
+  ${huF(i,'tipo','Tipo',{list:'tipo'})}
+  <div class="grid2">${huF(i,'w','Ancho (cm)',{type:'number'})}${huF(i,'h','Alto (cm)',{type:'number'})}</div>
+  ${huF(i,'n','Nº de huecos iguales',{type:'number',ph:'1'})}
+  ${huF(i,'marco','Marco / carpintería',{list:'marco'})}${huF(i,'vidrio','Vidrio',{list:'vidrio'})}${huF(i,'pers','Persiana / protección solar',{list:'pers'})}
+  <label class="chk" style="border:0"><input type="checkbox" ${h.otros?'checked':''} onchange="I().huecos[${i}].otros=this.checked;save();render()">Hay otros huecos distintos a este tipo (reformados, otra medida…)</label>
+  ${h.otros?`<input type="text" placeholder="Cuáles y cuántos (p. ej. 4 ventanas de PVC en 1.º y 2.º)" value="${esc(h.obs)}" oninput="I().huecos[${i}].obs=this.value;save()">`:''}
+  <div class="row"><button class="sec" onclick="dupHueco(${i})">⧉ Duplicar</button><button class="red" onclick="delHueco(${i})">✕ Quitar</button></div></div>`).join('')}
+  <button onclick="addHueco()">+ Añadir hueco</button><div id="huTot">${huecosTotUI()}</div>`}
+function addHueco(){const e=I(),u=e.huecos[e.huecos.length-1];e.huecos.push({id:uid(),fach:u?u.fach:'',or:u?u.or:'',tipo:'Ventana',w:'',h:'',n:'',marco:u?u.marco:'',vidrio:u?u.vidrio:'',pers:u?u.pers:'',otros:false,obs:''});save();render()}
+function dupHueco(i){const e=I();e.huecos.splice(i+1,0,Object.assign({},e.huecos[i],{id:uid()}));save();render()}
+function delHueco(i){if(confirm('¿Quitar este hueco?')){I().huecos.splice(i,1);save();render()}}
+function huFach(i){const e=I(),h=e.huecos[i],k=(h.fach||'').trim().toLowerCase();if(!h.or&&k){const o=e.huecos.find(x=>x!==h&&(x.fach||'').trim().toLowerCase()===k&&x.or);if(o){h.or=o.or;save();render()}}}
 function fachadasUI(){const e=I();return `<div style="margin:12px 0 0;padding-top:10px;border-top:1px solid #eee"><b>Fotografías (fachadas, etc.)</b>${e.fachadas.map((im,i)=>`<div class="ph"><img src="${im.data}"><div class="f"><input type="text" id="pief${i}" value="${esc(im.pie)}" placeholder="Pie (p. ej. Fachada principal)" oninput="I().fachadas[${i}].pie=this.value;save()"><button class="sec" onclick="dictar('pief${i}')">🎤 Dictar pie</button><button class="red" onclick="delFach(${i})">✕ Quitar</button></div></div>`).join('')}<div>${btnFile('🖼 Añadir fotos','multiple',"addFach(this)")}<button style="margin-top:6px" onclick="abrirRafaga('x')">📸 Ráfaga</button>${bandejaBtn('x')}</div></div>`}
 const DOCP=['Titularidad','Datos del presidente','Datos de la comunidad de propietarios','Certificación catastral','ITE/IEE/Inspecciones previas','Libro del edificio','CEE previo','Boletines de instalaciones','Documentación del ascensor','Licencias','Registro de obras previas'];
 const DOCX=['Planos / proyecto','Facturas','Contratos','Actas de la comunidad','Seguro del edificio','Requerimientos'];
@@ -261,6 +293,7 @@ function vIEE(){const e=I(),r=insp(e);
   <div class="card"><h3>Urbanismo y suelo</h3>
   ${fl('clasif','Tipo de suelo (clasificación)',{list:L.clasif})}${fl('planeamiento','Planeamiento en vigor')}${fl('ordenanza','Ordenanza / zona')}${fl('protegidos','Elementos protegidos',{ph:'No tiene'})}${ta('terreno','Terreno / observaciones del suelo')}</div>
   <div class="card"><h3>Documentación</h3><p class="mut">Marca si el documento está solicitado y/o aportado. Aparece en la hoja resumen del Word.</p>${docsUI()}</div>
+  <div class="card"><h3>Huecos de fachada (datos para el CEE)</h3>${huecosUI()}</div>
   <div class="card"><h3>Imágenes</h3>${planoUI()}${fachadasUI()}</div>
   <div class="card"><h3>Firma del informe</h3><div class="grid2">${fl('firmaLugar','Lugar',{ph:(S.studio.tec||{}).pob||'Población'})}${fl('firmaFecha','Fecha',{type:'date'})}</div><p class="mut">Si dejas el lugar vacío se usa la población del técnico (Ajustes). Si dejas la fecha vacía se usa la del día en que generes el Word.</p></div>
   <div class="card"><h3>Documento Word</h3><label>Color de sombreado de las tablas y títulos</label><input type="color" data-t="o" data-k="color" value="${e.color||'#d9d9d9'}">
@@ -390,7 +423,7 @@ function vAcerca(){return `<div class="card" style="text-align:center"><img src=
   <p class="mut">Los datos se guardan únicamente en este dispositivo (navegador). No se envían a ningún servidor. Haz copias con Exportar JSON en Ajustes.</p></div>
   <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT.</p><h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word. Los logos que añada cada usuario son propiedad de sus titulares.</p></div>
   <button class="sec" onclick="go('ajustes')">Volver</button>`}
-function nuevoIEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],items:[],fachadas:[],unico:L.unico[0],comparte:L.comparte[0],mod:Date.now()};normE(e);S.iees.push(e);DIRTY.add(e.id);save();go('iee',e.id)}
+function nuevoIEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],items:[],fachadas:[],huecos:[],unico:L.unico[0],comparte:L.comparte[0],mod:Date.now()};normE(e);S.iees.push(e);DIRTY.add(e.id);save();go('iee',e.id)}
 function delIEE(){if(confirm('¿Borrar este IEE y todos sus datos?\n\nSe borrará también su archivo de la carpeta Intercambio. Si lo tienes en otro dispositivo, bórralo allí también para que no vuelva a aparecer.')){const id=view.id;S.iees=S.iees.filter(o=>o.id!==id);xBorrar(id);kvDel('e:'+id);DIRTY.delete(id);save();go('home')}}
 async function reduce(file,max,type){const b=await createImageBitmap(file);const k=Math.min(1,max/Math.max(b.width,b.height));const w=Math.round(b.width*k),h=Math.round(b.height*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,0,0,w,h);return{data:c.toDataURL(type,.8),w,h}}
 async function setImg(k,inp){const f=inp.files[0];if(!f)return;try{const r=await reduce(f,1800,'image/jpeg');I()[k]=r;save();render()}catch(e){alert('Error con la imagen: '+e.message)}inp.value=''}
@@ -484,6 +517,18 @@ async function generar0(e,dirOk){
   if((e.docs||[]).length){kids.push(title('DOCUMENTACIÓN'));const cw=[3300,1300,1300,W-5900],hd=(t,w)=>cell(pp(t,{b:true,c:fc,after:0,al:AL.CENTER}),w,{fill});
     kids.push(table([row([cell(pp('Documento',{b:true,c:fc,after:0}),cw[0],{fill}),hd('Solicitado',cw[1]),hd('Aportado',cw[2]),cell(pp('Observaciones',{b:true,c:fc,after:0}),cw[3],{fill})]),
       ...e.docs.map(x=>row([cell(pp(x.nombre,{after:0}),cw[0]),cell(pp(x.sol?'Sí':'–',{after:0,al:AL.CENTER}),cw[1]),cell(pp(x.apo?'Sí':'–',{after:0,al:AL.CENTER}),cw[2]),cell(pp(x.obs||'',{after:0}),cw[3])]))],cw))}
+
+  {const hs=e.huecos||[];if(hs.length){const r=huecosRes(e);kids.push(title('HUECOS DE FACHADA'));
+    const cw=[1500,620,1450,1150,620,950],cwl=W-cw.reduce((a,b)=>a+b,0),sm=sz-2,hh=(t,w,c)=>cell(pp(t,{b:true,c:fc,after:0,s:sm,al:c?AL.CENTER:undefined}),w,{fill}),cc=(t,w,c)=>cell(pp(t,{after:0,s:sm,al:c?AL.CENTER:undefined}),w);
+    kids.push(table([row([hh('Fachada',cw[0]),hh('Or.',cw[1],1),hh('Tipo',cw[2]),hh('Ancho × alto (cm)',cw[3],1),hh('Uds.',cw[4],1),hh('Sup. (m²)',cw[5],1),hh('Carpintería y vidrio',cwl)]),
+      ...hs.map(h=>{const car=[h.marco,h.vidrio,h.pers].filter(Boolean).join(' · ');const ot=h.otros?'\n(+ otros distintos'+(h.obs?': '+h.obs:'')+')':'';
+        return row([cc(h.fach||'',cw[0]),cc(h.or||'',cw[1],1),cc(h.tipo||'',cw[2]),cc((h.w&&h.h)?String(h.w).replace('.',',')+' × '+String(h.h).replace('.',','):'',cw[3],1),cc(String(huN(h)),cw[4],1),cc(huSup(h)?m2f(huSup(h)):'',cw[5],1),cc(car+ot,cwl)])})],[...cw,cwl]));
+    kids.push(new d.Paragraph({keepNext:true,spacing:{before:200,after:60},children:[tx('Superficie total de huecos por fachada',{b:true})]}));
+    const a1=W-1100-1500-1800,rows2=r.F.map(f=>row([cc(f.nombre,a1),cc(f.or||'',1100,1),cc(String(f.n),1500,1),cc(m2f(f.sup),1800,1)]));
+    rows2.push(row([cell(pp('TOTAL',{b:true,after:0,s:sm}),a1),cc('',1100),cell(pp(String(r.nt),{b:true,after:0,s:sm,al:AL.CENTER}),1500),cell(pp(m2f(r.tot),{b:true,after:0,s:sm,al:AL.CENTER}),1800)]));
+    kids.push(table([row([hh('Fachada',a1),hh('Orientación',1100,1),hh('Nº de huecos',1500,1),hh('Superficie (m²)',1800,1)]),...rows2],[a1,1100,1500,1800]));
+    const oo=Object.entries(r.O).filter(([k,v])=>v>0);if(oo.length>1||(oo.length&&oo[0][0]!=='Sin orientación'))kids.push(...pp('Por orientación: '+oo.map(([k,v])=>k+' '+m2f(v)+' m²').join(' · '),{s:sm,after:0}).map(p=>p));
+    kids.push(...pp('Superficies calculadas con las medidas de la ficha (ancho × alto × nº de huecos).',{s:sm-1,after:0}))}}
   kv('TÉCNICO COMPETENTE',[['Técnico',tc.nombre],['CIF/NIF',tc.nif],['Titulación',tc.titulacion],['Colegio oficial',[tc.colegio,tc.colegiado?'Nº '+tc.colegiado:''].filter(Boolean).join(' · ')],['Dirección',[tc.dir,[tc.cp,tc.pob].filter(Boolean).join(' '),tc.prov?'('+tc.prov+')':''].filter(Boolean).join(' - ')],['Teléfonos',[tc.tel,tc.movil].filter(Boolean).join(' · ')],['Email',tc.email]]);
   const altoPx=Math.round((+F.alto||9.5)*37.8);
   const imgRun=(im,maxW,maxH)=>{let w=maxW,h=w*im.h/im.w;if(h>maxH){h=maxH;w=h*im.w/im.h}return new d.ImageRun({data:b64(im.data),type:'jpg',transformation:{width:Math.round(w),height:Math.round(h)}})};
