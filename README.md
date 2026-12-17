@@ -9,7 +9,8 @@ PWA para tomar datos in situ del Informe de Evaluación del Edificio y generar u
 - Registra la inspección en hojas, una por zona común o elemento privativo, con observaciones y fotos.
 - Permite marcar las fotos (mano alzada, flecha, círculo, recuadro) y hacer ráfagas de fotos.
 - Genera un Word con la ficha, la distribución, las fotografías y el registro de la inspección.
-- Funciona sin conexión una vez instalada. Solo la generación del Word necesita internet, para cargar la librería.
+- Muestra una vista previa en pantalla del documento antes de generar el Word.
+- Funciona sin conexión una vez instalada. Solo la generación del Word y la vista previa necesitan internet, para cargar las librerías.
 - Sincroniza con una carpeta (OneDrive) para trabajar entre móvil y ordenador.
 
 ## Cómo funciona
@@ -19,6 +20,9 @@ No hay cuenta ni servidor propio. La app se descarga desde GitHub Pages y todos 
 
 ### Edificio y hojas de inspección
 Un **IEE** reúne los datos del edificio. Cada visita se registra en **hojas de inspección**: una por zona común (portal, escalera, cubierta, ascensor, fachada…) o por elemento privativo (vivienda, local, trastero, oficina, garaje). Las hojas guardan su fecha, así que una inspección de varios días queda registrada. La app cuenta sola los privativos inspeccionados por tipo y los compara con la distribución del edificio.
+
+### Vista previa
+El botón **Vista previa** genera el Word y lo muestra en pantalla, a ancho completo y con zoom, sin guardar ni descargar nada. Desde la vista previa se puede cerrar o generar el Word. Es una representación aproximada: el aspecto exacto es el del archivo .docx abierto en Word.
 
 ### Carga ligera
 La lista de IEE es solo un índice. Los datos completos de cada IEE se cargan al abrirlo y se guardan por separado. Así la app arranca rápido aunque haya muchas hojas con fotos.
@@ -56,6 +60,12 @@ En Chrome, abre la dirección y pulsa **Instalar** en la barra de direcciones (o
 | `guia.pdf` | Guía de uso (botón ? de la app) |
 
 ## Historial de versiones
+### v2.3
+- Vista previa en pantalla del documento antes de generar el Word (botones «Vista previa» junto a «Generar Word»).
+
+### v2.1 y v2.2
+- Sin documentar.
+
 ### v2.0
 - Registro y ajustes ligeros.
 - Datos de cada IEE cargados al abrirlo y guardados por separado.
@@ -67,4 +77,4 @@ En Chrome, abre la dirección y pulsa **Instalar** en la barra de direcciones (o
 
 ## Autor y licencia
 © 2026 Javier Peña Alcalde. Licencia MIT.
-Usa [docx](https://github.com/dolanmiu/docx) (MIT) para generar el Word.
+Usa [docx](https://github.com/dolanmiu/docx) (MIT) para generar el Word y [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) (Apache-2.0) para la vista previa.
