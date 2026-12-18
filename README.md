@@ -5,10 +5,10 @@ PWA para tomar datos in situ del Informe de Evaluación del Edificio y generar u
 **Abrir la app:** https://chocarat.github.io/IEE/index.html
 
 ## Qué hace
-- Recoge la ficha del edificio: identificación, titular, características, urbanismo y documentación.
+- Recoge la ficha del edificio: identificación, titular, características, urbanismo, documentación, huecos de fachada e información constructiva.
 - Registra la inspección en hojas, una por zona común o elemento privativo, con observaciones y fotos.
 - Permite marcar las fotos (mano alzada, flecha, círculo, recuadro) y hacer ráfagas de fotos.
-- Genera un Word con la ficha, la distribución, las fotografías y el registro de la inspección.
+- Genera un Word con la ficha, la distribución, la información constructiva, las fotografías, el registro de la inspección y un resumen estadístico.
 - Muestra una vista previa en pantalla del documento antes de generar el Word.
 - Funciona sin conexión una vez instalada. Solo la generación del Word y la vista previa necesitan internet, para cargar las librerías.
 - Sincroniza con una carpeta (OneDrive) para trabajar entre móvil y ordenador.
@@ -20,6 +20,17 @@ No hay cuenta ni servidor propio. La app se descarga desde GitHub Pages y todos 
 
 ### Edificio y hojas de inspección
 Un **IEE** reúne los datos del edificio. Cada visita se registra en **hojas de inspección**: una por zona común (portal, escalera, cubierta, ascensor, fachada…) o por elemento privativo (vivienda, local, trastero, oficina, garaje). Las hojas guardan su fecha, así que una inspección de varios días queda registrada. La app cuenta sola los privativos inspeccionados por tipo y los compara con la distribución del edificio.
+
+En las hojas de vivienda se anotan estado, suelo, carpintería, vidrio, persianas, ACS, calefacción, aire acondicionado y potencias (para el CEE). Las zonas comunes con envolvente (fachada, cubierta, azotea, medianería) recogen el aislamiento, y el ascensor sus medidas.
+
+### Información constructiva
+Tarjeta de la ficha del edificio para la descripción normalizada de los sistemas constructivos (cimentación y estructura, cerramientos y cubiertas, instalaciones). Se rellena antes, durante o después de la visita, con listas y casillas que admiten texto libre. En el Word solo sale lo rellenado.
+
+### Huecos de fachada y aire acondicionado
+Los huecos se anotan por fachada (tipo, medidas, marco, vidrio y persiana) y la app calcula la superficie por fachada y orientación. Además se anota el número de aparatos de aire acondicionado vistos en cada fachada.
+
+### Resumen estadístico
+Al final del Word se añade un resumen calculado con las hojas de elementos privativos: porcentaje inspeccionado sobre el total del edificio, viviendas por tipo de ACS, con aire acondicionado y por tipo de calefacción. Cada tabla incluye una estimación para el conjunto del edificio. Las viviendas no accesibles o no habitadas no se computan. Es una extrapolación orientativa, solo a efectos estadísticos.
 
 ### Vista previa
 El botón **Vista previa** genera el Word y lo muestra en pantalla, a ancho completo y con zoom, sin guardar ni descargar nada. Desde la vista previa se puede cerrar o generar el Word. Es una representación aproximada: el aspecto exacto es el del archivo .docx abierto en Word.
@@ -60,6 +71,13 @@ En Chrome, abre la dirección y pulsa **Instalar** en la barra de direcciones (o
 | `guia.pdf` | Guía de uso (botón ? de la app) |
 
 ## Historial de versiones
+### v2.4
+- Información constructiva en la ficha del edificio (cimentación y estructura, cerramientos y cubiertas, instalaciones), con sección propia en el Word.
+- Número de aparatos de aire acondicionado vistos por fachada.
+- Calefacción en la hoja de vivienda.
+- Resumen estadístico al final del Word: porcentaje inspeccionado, viviendas por tipo de ACS, con aire acondicionado y por tipo de calefacción, con estimación para el edificio.
+- Guía de uso actualizada.
+
 ### v2.3
 - Vista previa en pantalla del documento antes de generar el Word (botones «Vista previa» junto a «Generar Word»).
 
