@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='2.3',FECHA_V='17/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='2.4',FECHA_V='18/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE INSPECCIÓN IEE';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],regimen:['Comunidad de propietarios','Propietario único','Agrupación de comunidades','Cooperativa','Administración pública','Otros'],
@@ -62,7 +62,79 @@ const OPT={estado:['Habitado','No habitado','En obras','Abandonado / en ruina','
  persiana:['No tiene','Sí: PVC','Sí: aluminio','Sí: madera','Sí: otra'],
  acs:['Eléctrico (termo)','Gas butano','Gas natural / ciudad','Solar térmica','Aerotermia','Caldera mixta de gas','No tiene'],
  aireTipo:['Split','Multisplit','Conductos','Cassette','Portátil','Bomba de calor'],
- aireUbic:['Fachada','Patio','Cubierta','Terraza / balcón']};
+ aireUbic:['Fachada','Patio','Cubierta','Terraza / balcón'],
+ calef:['Caldera de gas','Caldera de gasóleo','Bomba de calor','Radiadores eléctricos','Suelo radiante','Estufa / chimenea (leña, pellets)','Estufa de butano u otro','No tiene']};
+const SND=['Sí','No','Se desconoce'];
+const FACH_AC=['Fábrica de ladrillo visto','Mampostería / sillería','Bloque de hormigón visto','Panel prefabricado de hormigón','Panel metálico / sándwich','Enfoscado y pintado','Revoco','Mortero monocapa','Aplacado cerámico','Chapado de piedra','Chapado metálico'];
+const CONS=[
+ {t:'Cimentación y estructura',c:[
+  {k:'cimen',l:'Cimentación',m:1,op:['Zapatas aisladas','Zapatas corridas','Losa de cimentación','Pilotes','Muros de sótano / contención','Se desconoce']},
+  {k:'estVert',l:'Estructura vertical',m:1,op:['Muros de carga de piedra','Muros de carga de fábrica de ladrillo','Muros de carga de bloque','Muros de carga de adobe / tapial','Pilares de hormigón armado','Pilares metálicos','Pilares de fábrica de ladrillo','Entramado de madera','Se desconoce']},
+  {k:'estHor',l:'Estructura horizontal (planta tipo)',m:1,op:['Forjado unidireccional de hormigón','Forjado reticular','Losa de hormigón','Viguetas de madera','Viguetas metálicas','Viguetas de hormigón','Se desconoce']},
+  {k:'solPB',l:'Suelo en contacto con el terreno',op:['Solera','Forjado sanitario','Forjado idéntico al de planta tipo','Se desconoce']},
+  {k:'estCub',l:'Estructura de cubierta',m:1,op:['Forjado horizontal con formación de pendientes','Forjado inclinado','Cerchas / pórticos','Vigas de hormigón con tablero','Vigas metálicas con tablero','Vigas de madera con tablero','Chapa / panel sándwich','Se desconoce']}]},
+ {t:'Cerramientos y cubiertas',c:[
+  {k:'fachP',l:'Fachada principal: acabado',op:FACH_AC},
+  {k:'fachPcam',l:'Fachada principal: cámara de aire',op:SND},
+  {k:'fachPais',l:'Fachada principal: aislamiento térmico',op:SND},
+  {k:'fachO',l:'Otras fachadas, patios y medianeras: acabado',op:FACH_AC},
+  {k:'fachOcam',l:'Otras fachadas: cámara de aire',op:SND},
+  {k:'fachOais',l:'Otras fachadas: aislamiento térmico',op:SND},
+  {k:'carpP',l:'Carpintería predominante',op:OPT.carp},
+  {k:'vidP',l:'Vidrio predominante',op:OPT.vidrio},
+  {k:'cubT',l:'Tipo de cubierta',m:1,op:['Plana transitable','Plana no transitable','Inclinada']},
+  {k:'cubAc',l:'Acabado de cubierta',m:1,op:['Teja árabe','Teja plana','Teja de cemento','Pizarra','Fibrocemento','Asfáltica','Chapa de acero','Chapa de cobre / zinc','Grava','Pavimento sobre impermeabilización']},
+  {k:'cubImp',l:'Lámina impermeabilizante (cubierta plana)',op:SND},
+  {k:'cubAis',l:'Aislamiento térmico de cubierta',op:SND}]},
+ {t:'Instalaciones',c:[
+  {k:'sanBaj',l:'Saneamiento: bajantes',op:['Vistas','Empotradas','Otro']},
+  {k:'sanEvac',l:'Saneamiento: evacuación',op:['Red de alcantarillado público','Sistema propio (fosa séptica, etc.)','No dispone']},
+  {k:'sanCol',l:'Saneamiento: colectores',op:['Vistos','Enterrados','Otro']},
+  {k:'abast',l:'Abastecimiento de agua',op:['Red pública','Captación propia (pozo, bomba…)','No dispone']},
+  {k:'abCont',l:'Contadores de agua',op:['Contador único para todo el edificio','Individuales por vivienda / local','Individuales centralizados']},
+  {k:'elec',l:'Instalación eléctrica de zonas comunes',m:1,op:['Caja general de protección (CGP)','Interruptor diferencial','Interruptor automático al inicio de circuitos comunes','Fusibles en derivaciones individuales']},
+  {k:'elCont',l:'Contadores eléctricos',op:['Contador único para todo el edificio','Individuales por vivienda / local','Individuales centralizados']},
+  {k:'calefI',l:'Calefacción',op:['Colectiva / central','Individual en viviendas','Sin calefacción generalizada']},
+  {k:'acsI',l:'ACS',op:['Central','Individual en viviendas']},
+  {k:'solar',l:'Captadores solares para ACS',op:['Sí','No']},
+  {k:'gas',l:'Gas canalizado',op:['Gas natural canalizado','Propano canalizado','No dispone']},
+  {k:'refr',l:'Refrigeración',op:['Colectiva (con torre de enfriamiento)','Colectiva (sin torre)','Individual en viviendas','Sin refrigeración generalizada']},
+  {k:'vent',l:'Ventilación de cuartos húmedos',m:1,op:['Ventanas','Shunts','Patinillos','Ventilación mecánica']},
+  {k:'ventG',l:'Ventilación del aparcamiento',op:['Mecánica','Natural','Híbrida','No hay aparcamiento']},
+  {k:'pci',l:'Protección contra incendios',m:1,op:['Detección de incendios','Alarma','Extintores móviles','Hidrantes exteriores','Columna seca','Bocas de incendio equipadas']},
+  {k:'rayo',l:'Protección contra el rayo',m:1,op:['Pararrayos de puntas','Pararrayos Faraday','Pararrayos con sistema activo','Protección contra sobretensiones','Red de tierra']},
+  {k:'ict',l:'Telecomunicaciones (ICT)',m:1,op:['Antena TDT','Antena TV satélite','Pares de cobre','Cable','Fibra óptica','Accesos inalámbricos']}]}
+];
+const consVal=(e,c)=>{const o=String(e['c_'+c.k]||'').trim();if(!c.m)return o;const sel=(e.cm||{})[c.k]||[];return [...c.op.filter(v=>sel.includes(v)),o].filter(Boolean).join(', ')};
+function consMul(gi,ci){const e=I(),c=CONS[gi].c[ci],sel=(e.cm||{})[c.k]||[];
+  return `<div class="sub" style="font-size:14px">${esc(c.l)}</div>${c.op.map((v,oi)=>`<label class="chk" style="border:0;padding:3px 0"><input type="checkbox" ${sel.includes(v)?'checked':''} onchange="consTog(${gi},${ci},${oi},this.checked)">${esc(v)}</label>`).join('')}${fl('c_'+c.k,'Otro / precisiones',{ph:'Otro tipo o detalle'})}`}
+function consTog(gi,ci,oi,on){const e=I(),c=CONS[gi].c[ci],v=c.op[oi];e.cm=e.cm||{};const a=e.cm[c.k]=e.cm[c.k]||[],i=a.indexOf(v);if(on&&i<0)a.push(v);if(!on&&i>=0)a.splice(i,1);save();consCnt()}
+function consCnt(){const e=I();CONS.forEach((g,gi)=>{const el=document.getElementById('cc'+gi);if(el)el.textContent='('+g.c.filter(c=>consVal(e,c)).length+'/'+g.c.length+')'})}
+function consUI(){const e=I();
+  return `<p class="mut">Datos para la descripción normalizada de los sistemas constructivos. Puedes rellenarlos antes, durante o después de la visita; lo que dejes vacío no sale en el Word. En las listas puedes escribir un valor distinto.</p>`+CONS.map((g,gi)=>`<details style="border-top:1px solid #eee;padding:4px 0"><summary style="font-weight:600;color:#c2611f;padding:8px 0">${esc(g.t)} <span class="mut" id="cc${gi}">(${g.c.filter(c=>consVal(e,c)).length}/${g.c.length})</span></summary>${g.c.map((c,ci)=>c.m?consMul(gi,ci):fl('c_'+c.k,c.l,{list:c.op})).join('')}</details>`).join('')}
+function aireFN(r){const x=parseFloat(String(r.n==null?'':r.n).replace(',','.'));return x>0?x:0}
+function aireFTxt(){const e=I(),t=(e.aireF||[]).reduce((a,r)=>a+aireFN(r),0);return t?'Total: <b>'+String(t).replace('.',',')+'</b> aparatos':''}
+function aireFTot(){const el=document.getElementById('aireTot');if(el)el.innerHTML=aireFTxt()}
+function aireFWord(e){const a=(e.aireF||[]).filter(r=>aireFN(r)>0||(r.fach||'').trim());const t=a.reduce((x,r)=>x+aireFN(r),0);if(!a.length||!t)return '';
+  const f=n=>String(n).replace('.',',');return a.map(r=>((r.fach||'').trim()||'Sin fachada')+': '+f(aireFN(r))).join(' · ')+(a.length>1?' · Total: '+f(t):'')}
+function aireFUI(){const e=I(),a=e.aireF||[],nf=[...new Set([...a.map(r=>(r.fach||'').trim()),...(e.huecos||[]).map(h=>(h.fach||'').trim()),...HL.fach].filter(Boolean))];
+  return `<div class="sub">Aparatos de aire acondicionado vistos en fachadas</div><datalist id="dl_aireF">${nf.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>${a.map((r,i)=>`<div class="row"><input type="text" list="dl_aireF" placeholder="Fachada" value="${esc(r.fach)}" oninput="I().aireF[${i}].fach=this.value;save()"><input type="number" inputmode="decimal" step="any" placeholder="Nº aparatos" value="${esc(r.n)}" style="flex:0 0 120px" oninput="I().aireF[${i}].n=this.value;save();aireFTot()"><button class="red" onclick="delAireF(${i})">✕</button></div>`).join('')}<button class="sec" onclick="addAireF()">+ Añadir fachada</button><div id="aireTot" class="mut">${aireFTxt()}</div>`}
+function addAireF(){const e=I();e.aireF=e.aireF||[];e.aireF.push({id:uid(),fach:'',n:''});save();render()}
+function delAireF(i){I().aireF.splice(i,1);save();render()}
+function resEst(e){const its=(e.items||[]).filter(i=>i.cat!=='comun');if(!its.length)return null;
+  const pn=v=>{const x=parseFloat(String(v==null?'':v).replace(',','.'));return x>0?x:0};
+  const exc=i=>/^(no se pudo acceder|no habitado)/i.test(String(i.estado||'').trim());
+  const pc=(n,b)=>b>0?(Math.round(n/b*1000)/10).toFixed(1).replace('.',',')+' %':'–';
+  const cob=[];GRP.forEach(g=>{const m=its.filter(i=>g[3].test(String(i.tipo||'').trim())),ok=m.filter(i=>!exc(i)).length,tt=pn(e[g[1]]);
+    if(tt||m.length)cob.push({uso:g[0],total:tt?String(tt).replace('.',','):'–',n:ok,pct:tt?pc(ok,tt):'–',ex:m.length-ok})});
+  const vAll=its.filter(i=>GRP[0][3].test(String(i.tipo||'').trim())),V=vAll.filter(i=>!exc(i)),nV=V.length,TV=pn(e.nViv);
+  const dist=fn=>{const m={};V.forEach(i=>{const k=fn(i);m[k]=(m[k]||0)+1});
+    return Object.entries(m).sort((a,b)=>(a[0]==='Sin dato')-(b[0]==='Sin dato')||b[1]-a[1]).map(([k,n])=>({k,n,pct:pc(n,nV),est:TV?String(Math.round(n/nV*TV)):'–'}))};
+  const aire=i=>i.aire==='Sí'?'Con aire acondicionado':i.aire==='No'?'Sin aire acondicionado':'Sin dato';
+  return {cob,nV,TV,exV:vAll.length-nV,
+    acs:nV?dist(i=>String(i.acs||'').trim()||'Sin dato'):[],
+    aire:nV?dist(aire):[],
+    calef:nV&&V.some(i=>String(i.calef||'').trim())?dist(i=>String(i.calef||'').trim()||'Sin dato'):[]}}
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -103,7 +175,7 @@ const FT=()=>IT().fotos;
 const target=t=>t==='s'?S.studio:t==='t'?S.studio.tec:t==='f'?S.fmt:t==='i'?IT():I();
 function normE(e){e.docs=e.docs||[];e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.huecos=e.huecos||[];e.items=e.items||[];delete e.visitas;
   if(e.fachada){e.fachadas.push(Object.assign({},e.fachada,{pie:e.fachadaPie||''}));delete e.fachada;delete e.fachadaPie}
-  e.items.forEach(it=>{it.fotos=it.fotos||[]});e.mod=e.mod||0}
+  e.items.forEach(it=>{it.fotos=it.fotos||[]});e.aireF=e.aireF||[];e.cm=e.cm||{};e.mod=e.mod||0}
 function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};S.studio.tec=S.studio.tec||{};S.custom=S.custom||{comun:[],priv:[]};S.iees=S.iees||[];S.iees.forEach(e=>{if(!e.stub)normE(e)})}
 function getF(ref){return ref==='x'?I().fachadas:IT().fotos}
 const locItem=()=>{const it=IT();return it?[it.tipo,it.planta,it.numero,it.letra].filter(Boolean).join('_'):''};
@@ -290,7 +362,8 @@ function vIEE(){const e=I(),r=insp(e);
   ${fl('anioRef','Fuente del año',{list:['Información catastral','Proyecto / licencia','Estimado','Propiedad']})}
   ${fl('nucleos','Núcleos de comunicación vertical',{list:L.nucleos})}${fl('vivPlanta','Nº medio de viviendas por planta',{type:'number'})}
   <div class="sub">Distribución (nº, superficie media e inspeccionados)</div>
-  ${GRP.map(g=>dist(g,r)).join('')}<p class="mut">«Insp.» se calcula solo a partir de las hojas de inspección de elementos privativos.</p></div>
+  ${GRP.map(g=>dist(g,r)).join('')}<p class="mut">«Insp.» se calcula solo a partir de las hojas de inspección de elementos privativos.</p>${aireFUI()}</div>
+  <div class="card"><h3>Información constructiva</h3>${consUI()}</div>
   <div class="card"><h3>Urbanismo y suelo</h3>
   ${fl('clasif','Tipo de suelo (clasificación)',{list:L.clasif})}${fl('planeamiento','Planeamiento en vigor')}${fl('ordenanza','Ordenanza / zona')}${fl('protegidos','Elementos protegidos',{ph:'No tiene'})}${ta('terreno','Terreno / observaciones del suelo')}</div>
   <div class="card"><h3>Documentación</h3><p class="mut">Marca si el documento está solicitado y/o aportado. Aparece en la hoja resumen del Word.</p>${docsUI()}</div>
@@ -340,6 +413,7 @@ function vItem(){const e=I(),it=IT(),p=it.cat!=='comun',sx={src:it,t:'i'};
   ${fl('vidrio','Vidrio (predominante)',{...sx,list:OPT.vidrio})}${chk('vidrioVarios','Hay varios tipos de vidrio',it)}${it.vidrioVarios?fl('vidrioOtros','Otros tipos presentes',sx):''}
   ${fl('persiana','Persianas',{...sx,list:OPT.persiana})}
   ${fl('acs','Agua caliente sanitaria (ACS)',{...sx,list:OPT.acs})}
+  ${fl('calef','Calefacción',{...sx,list:OPT.calef})}
   <div class="sub">Potencias (para el CEE)</div>
   <div class="grid2">${fl('potElec','Potencia eléctrica de la vivienda (kW)',{...sx,type:'number',ph:'p. ej. 5,75'})}${fl('potTermo','Potencia del termo (W), si tiene',{...sx,type:'number',ph:'p. ej. 1500'})}</div>
   <div class="sub">Aire acondicionado</div>
@@ -524,7 +598,7 @@ async function generar0(e,dirOk,prev){
   if(cab.length)kids.push(table(cab.map(([k,v])=>row([cell(pp(k,{b:true,c:fc,after:0}),c1,{fill}),cell(pp(v,{b:true,after:0}),W-c1)])),[c1,W-c1]));
   kv('IDENTIFICACIÓN DEL EDIFICIO',[['Referencia catastral',e.refCat],['Dirección',dirLarga(e)],['Objeto del informe',e.unico],['Elementos comunes',e.comparte]]);
   kv('TITULAR / ENCARGANTE',[['Régimen de propiedad',e.regimen],['Titular',e.titular],['CIF/NIF',e.nif],['Dirección',[e.tdir,[e.tcp,e.tpob].filter(Boolean).join(' '),e.tprov?'('+e.tprov+')':''].filter(Boolean).join(' - ')],['Teléfonos',[e.ttel,e.tmovil].filter(Boolean).join(' · ')],['Email',e.temail],['Representante',[e.repres,e.repCond?'('+e.repCond+')':'',e.repNif?'NIF '+e.repNif:''].filter(Boolean).join(' ')]]);
-  kv('DATOS DEL EDIFICIO',[['Tipología',e.tipologia],['Uso característico',e.usos],['Usos secundarios',e.usosSec],['Año de construcción',[e.anio,e.anioRef?'('+e.anioRef+')':''].filter(Boolean).join(' ')],['Plantas sobre rasante',num(e.plantasSobre)],['Plantas bajo rasante',num(e.sotanos)],['Superficie de parcela',num(e.supParcela,'m²')],['Superficie construida',num(e.supConstruida,'m²')],['Altura sobre rasante',num(e.altura,'m')],['Comunicación vertical',e.nucleos],['Viviendas por planta (media)',num(e.vivPlanta)]]);
+  kv('DATOS DEL EDIFICIO',[['Tipología',e.tipologia],['Uso característico',e.usos],['Usos secundarios',e.usosSec],['Año de construcción',[e.anio,e.anioRef?'('+e.anioRef+')':''].filter(Boolean).join(' ')],['Plantas sobre rasante',num(e.plantasSobre)],['Plantas bajo rasante',num(e.sotanos)],['Superficie de parcela',num(e.supParcela,'m²')],['Superficie construida',num(e.supConstruida,'m²')],['Altura sobre rasante',num(e.altura,'m')],['Comunicación vertical',e.nucleos],['Viviendas por planta (media)',num(e.vivPlanta)],['Aparatos de aire acondicionado vistos en fachadas',aireFWord(e)]]);
   const R=insp(e),nIt=(e.items||[]).length>0;
   const dr=GRP.filter(g=>String(e[g[1]]||'').trim()!==''||R[g[1]]>0);
   const otros=Object.entries(R.otros);
@@ -536,6 +610,8 @@ async function generar0(e,dirOk,prev){
       .concat(otros.map(([k,v])=>row([cell(pp(k,{after:0}),a),cell(ce(''),b),cell(ce(''),c),cell(ce(String(v)),dd)])));
     kids.push(table(hdr.concat(body),nIt?[a,b,c,dd]:[a,b,c+dd]))}
   kv('DATOS URBANÍSTICOS',[['Tipo de suelo',e.clasif],['Planeamiento en vigor',e.planeamiento],['Ordenanza / zona',e.ordenanza],['Elementos protegidos',e.protegidos],['Terreno',fin(e.terreno),true]]);
+  {const gs=CONS.map(g=>[g,g.c.map(c=>[c.l,consVal(e,c)]).filter(p=>p[1])]).filter(x=>x[1].length);
+    if(gs.length){kids.push(title('INFORMACIÓN CONSTRUCTIVA'));gs.forEach(([g,ps])=>{kids.push(new d.Paragraph({keepNext:true,spacing:{before:140,after:60},children:[tx(g.t,{b:true})]}));kids.push(kvRows(ps))})}}
   if((e.docs||[]).length){kids.push(title('DOCUMENTACIÓN'));const cw=[3300,1300,1300,W-5900],hd=(t,w)=>cell(pp(t,{b:true,c:fc,after:0,al:AL.CENTER}),w,{fill});
     kids.push(table([row([cell(pp('Documento',{b:true,c:fc,after:0}),cw[0],{fill}),hd('Solicitado',cw[1]),hd('Aportado',cw[2]),cell(pp('Observaciones',{b:true,c:fc,after:0}),cw[3],{fill})]),
       ...e.docs.map(x=>row([cell(pp(x.nombre,{after:0}),cw[0]),cell(pp(x.sol?'Sí':'–',{after:0,al:AL.CENTER}),cw[1]),cell(pp(x.apo?'Sí':'–',{after:0,al:AL.CENTER}),cw[2]),cell(pp(x.obs||'',{after:0}),cw[3])]))],cw))}
@@ -591,13 +667,27 @@ async function generar0(e,dirOk,prev){
         if(esAsc(it)){const med=[it.cabAncho,it.cabFondo,it.cabAlto].map(v=>String(v||'').trim());
           rows.push(['Adaptado',it.ascAdap],['Cabina (ancho × fondo × altura)',med.some(Boolean)?med.map(v=>v||'—').join(' × ')+' cm':''],['Ancho de puerta',it.puertaAncho?it.puertaAncho+' cm':''],['Nº de paradas',it.ascParadas],['Capacidad',it.ascCapac])}
         if(esAisl(it)){rows.push(['Aislamiento',it.aisl]);if(it.aisl==='Sí')rows.push(['Descripción del aislamiento',fin(it.aislDesc),true])}
-        if(priv)rows.push(['Estado',it.estado],['Suelo',it.suelo],['Carpintería exterior',varios(it.carp,it.carpVarios,it.carpOtros)],['Vidrio',varios(it.vidrio,it.vidrioVarios,it.vidrioOtros)],['Persianas',it.persiana],['ACS',it.acs],['Potencia del termo',num(it.potTermo,'W')],['Potencia eléctrica de la vivienda',num(it.potElec,'kW')],['Aire acondicionado',aire]);
+        if(priv)rows.push(['Estado',it.estado],['Suelo',it.suelo],['Carpintería exterior',varios(it.carp,it.carpVarios,it.carpOtros)],['Vidrio',varios(it.vidrio,it.vidrioVarios,it.vidrioOtros)],['Persianas',it.persiana],['ACS',it.acs],['Calefacción',it.calef],['Potencia del termo',num(it.potTermo,'W')],['Potencia eléctrica de la vivienda',num(it.potElec,'kW')],['Aire acondicionado',aire]);
         rows.push(['Observaciones',fin(it.obs),true]);
         const nf=(it.fotos||[]).length;
         kids.push(kvRows(rows.filter(p=>p[1]&&String(p[1]).trim()!==''),nf?'all':true));
         if(nf){kids.push(new d.Paragraph({keepNext:true,spacing:{after:60},children:[]}));kids.push(grid(it.fotos,''))}
         else kids.push(new d.Paragraph({spacing:{after:60},children:[]}));
       })})}
+  {const E=resEst(e);if(E){kids.push(title('RESUMEN ESTADÍSTICO DE LA INSPECCIÓN'));
+    const sm=sz-2,hh=(t,w,c)=>cell(pp(t,{b:true,c:fc,after:0,s:sm,al:c?AL.CENTER:undefined}),w,{fill}),cc=(t,w,c)=>cell(pp(t,{after:0,s:sm,al:c?AL.CENTER:undefined}),w);
+    const sub=t=>new d.Paragraph({keepNext:true,spacing:{before:160,after:60},children:[tx(t,{b:true})]});
+    kids.push(sub('Elementos inspeccionados sobre el total del edificio'));
+    {const cw=[2500,1500,1600,1700],cl=W-cw.reduce((a,b)=>a+b,0);
+      kids.push(table([row([hh('Uso',cw[0]),hh('Total del edificio',cw[1],1),hh('Inspeccionados',cw[2],1),hh('% inspeccionado',cw[3],1),hh('No computados',cl,1)]),...E.cob.map(r=>row([cc(r.uso,cw[0]),cc(r.total,cw[1],1),cc(String(r.n),cw[2],1),cc(r.pct,cw[3],1),cc(String(r.ex),cl,1)]))],[...cw,cl]))}
+    const dt=(titulo,rows,etq)=>{if(!rows.length)return;kids.push(sub(titulo));const cw=[1500,1900,2400],cl=W-cw.reduce((a,b)=>a+b,0);
+      kids.push(table([row([hh(etq,cl),hh('Viviendas inspeccionadas',cw[0],1),hh('% sobre inspeccionadas',cw[1],1),hh('Estimación en el edificio (viviendas)',cw[2],1)]),...rows.map(r=>row([cc(r.k,cl),cc(String(r.n),cw[0],1),cc(r.pct,cw[1],1),cc(r.est,cw[2],1)]))],[cl,...cw]))};
+    dt('Viviendas por tipo de ACS',E.acs,'Tipo de ACS');
+    dt('Viviendas con climatización (aire acondicionado)',E.aire,'Situación');
+    dt('Viviendas por tipo de calefacción',E.calef,'Tipo de calefacción');
+    const nota=['Porcentajes calculados sobre '+E.nV+' vivienda'+(E.nV===1?'':'s')+' inspeccionada'+(E.nV===1?'':'s')+(E.exV?' (no se computan '+E.exV+' vivienda'+(E.exV===1?'':'s')+' no accesible'+(E.exV===1?'':'s')+' o no habitada'+(E.exV===1?'':'s')+')':'')+'.',
+      E.TV?'La estimación aplica cada porcentaje al total de '+String(E.TV).replace('.',',')+' viviendas del edificio. Es una extrapolación orientativa, a efectos estadísticos.':'No se calcula la estimación para el edificio porque falta el número total de viviendas.'];
+    kids.push(...pp(nota.join(' '),{s:sm-1,after:0}))}}
   const fp=(e.firmaFecha||hoy()).split('-'),lugar=(e.firmaLugar||'').trim()||(tc.pob||'').trim()||'__________';
   const kp=(t,x={})=>new d.Paragraph({keepNext:!x.last,keepLines:true,alignment:AL.CENTER,spacing:{before:x.before||0,after:x.after||0},children:[tx(t,x)]});
   kids.push(new d.Paragraph({keepNext:true,keepLines:true,spacing:{before:480,after:240},children:[tx(`En ${lugar}, a ${+fp[2]} de ${MESES[+fp[1]-1]} de ${fp[0]}.`)]}));
@@ -631,8 +721,8 @@ async function generar0(e,dirOk,prev){
     fr([new d.TextRun({size:fs,font,color:gris,children:['Página ',d.PageNumber.CURRENT,' de ',d.PageNumber.TOTAL_PAGES]})])]});
   const doc=new d.Document({styles:{default:{document:{run:{font,size:sz}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1417,right:1417,header:400,footer:400}}},headers:{default:hOther(),first:hFirst()},footers:{default:foot(),first:foot()},children:kids}]});
   const blob=await d.Packer.toBlob(doc);
+  if(prev)return {blob};
   const name=`IEE_${(e.nombre||'edificio').replace(/[^\w.-]+/g,'_')}.docx`;
-  if(prev)return{blob,name};
   if(DIR&&dirOk){try{await volcarPendientes()}catch(_){}}
   if(DIR&&dirOk){try{const ruta=await guardarEnCarpeta(blob,name,e);await autoCopia(true);alert('✔ Guardado en: '+ruta);return}catch(er){alert('No se pudo guardar en la carpeta ('+(er.message||er)+'). Se descargará.')}}
   dl(blob,name)}
